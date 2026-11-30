@@ -11,7 +11,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ file: stri
   try {
     const data = await fs.readFile(path.join(UPLOAD_DIR, file));
     return new Response(new Uint8Array(data), {
-      headers: { 'Content-Type': TYPES[file.split('.').pop()!], 'Cache-Control': 'public, max-age=31536000, immutable' },
+      headers: {
+        'Content-Type': TYPES[file.split('.').pop()!],
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+      },
     });
   } catch {
     return new Response('Not found', { status: 404 });
