@@ -48,3 +48,7 @@ next-env.d.ts
 /public/uploads/
 *.ogg
 /.claude/
+
+# audit script output (regenerate with scripts/e2e_audit.mjs or audit_runner.py)
+/scripts/audit_output.json
+/scripts/e2e_audit_report.json
