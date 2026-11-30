@@ -1,8 +1,9 @@
 'use server';
 // Admin chat assistant. Tries Gemini, then Groq, then OpenRouter, so one provider hitting its limit does not stop it.
-import { isAdmin } from '@/lib/auth';
+import { getCurrentUser, requirePermission } from '@/lib/auth';
+import { hasPermissionRule } from '@/lib/rbac';
 import { hit } from '@/lib/rateLimit';
-import { prepareWrite, runReadTool, runWrite, SYSTEM_PROMPT, TOOLS, WRITE_TOOLS, type PendingAction } from '@/lib/assistant';
+import { prepareWrite, runReadTool, runWrite, SYSTEM_PROMPT, TOOLS, toolPermission, WRITE_TOOLS, type PendingAction } from '@/lib/assistant';
 
 export type ChatMsg = { role: 'user' | 'assistant'; content: string };
 type Reply = { ok: true; reply: string; pending?: PendingAction } | { ok: false; error: string };
@@ -54,7 +55,8 @@ async function complete(messages: ApiMsg[]): Promise<{ ok: true; msg: ApiMsg } |
 }
 
 export async function askAssistant(history: ChatMsg[]): Promise<Reply> {
-  if (!(await isAdmin())) return { ok: false, error: 'Please log in again.' };
+  const user = await getCurrentUser();
+  if (!user || user.status !== 'active') return { ok: false, error: 'Please log in again.' };
   if ((await hit('admin-assistant', 3600)) > 80) return { ok: false, error: 'Assistant limit reached (80 messages per hour). Please try again later.' };
 
   const messages: ApiMsg[] = [{ role: 'system', content: SYSTEM_PROMPT }, ...history.slice(-14)
@@ -75,6 +77,16 @@ export async function askAssistant(history: ChatMsg[]): Promise<Reply> {
       for (const c of calls) {
         let args: Record<string, unknown> = {};
         try { args = JSON.parse(c.function.arguments || '{}'); } catch { /* bad JSON: tools see empty args and report what is missing */ }
+        const perm = toolPermission(c.function.name, args);
+        if (!hasPermissionRule(user.role, user.permissions, perm)) {
+          messages.push({
+            role: 'tool',
+            tool_call_id: c.id,
+            content: JSON.stringify({ error: `Permission denied: you lack '${perm}' permission.` }),
+          });
+          continue;
+        }
+
         if (WRITE_TOOLS.has(c.function.name)) {
           const p = await prepareWrite(c.function.name, args);
           if (p.ok) return { ok: true, reply: said || 'Please check this change and press Confirm:', pending: p.action };
@@ -91,7 +103,12 @@ export async function askAssistant(history: ChatMsg[]): Promise<Reply> {
 }
 
 export async function confirmAssistantAction(action: PendingAction): Promise<{ ok: true; done: string } | { ok: false; error: string }> {
-  if (!(await isAdmin())) return { ok: false, error: 'Please log in again.' };
+  const perm = toolPermission(action.tool, action.args);
+  try {
+    await requirePermission(perm);
+  } catch {
+    return { ok: false, error: `Permission denied: you lack '${perm}' permission.` };
+  }
   try {
     return { ok: true, done: await runWrite(action) };
   } catch (e) {

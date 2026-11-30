@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db, tx } from '@/lib/db';
-import { endSession, loginThrottled, recordLoginFailure, requirePermission, startMemberSession } from '@/lib/auth';
+import { clearLoginThrottle, endSession, loginThrottled, recordLoginFailure, requirePermission, startMemberSession } from '@/lib/auth';
 import { saveImage } from '@/lib/uploads';
 import { getSettings, homePhotoRows, homeTextRows, saveSettings, type Settings } from '@/lib/settings';
 import { applyOrderUpdate, normalizePhone } from '@/lib/orders';
@@ -652,6 +652,7 @@ export async function teamMemberLogin(form: FormData) {
     fail(back, res.error);
   }
 
+  await clearLoginThrottle(ip);
   await startMemberSession(res.member.id);
   redirect('/admin');
 }
@@ -678,9 +679,11 @@ export async function resetPasswordAction(form: FormData) {
   if (!token) fail('/admin/forgot-password', 'This reset link is incomplete. Request a new one.');
   if (password !== confirm) fail(back, 'The two passwords do not match.');
 
-  const res = await resetPasswordWithToken(token, password, { clientIp: await clientIp() });
+  const ip = await clientIp();
+  const res = await resetPasswordWithToken(token, password, { clientIp: ip });
   if (!res.ok) fail(back, res.error);
 
+  await clearLoginThrottle(ip);
   await startMemberSession(res.member.id);
   redirect('/admin');
 }

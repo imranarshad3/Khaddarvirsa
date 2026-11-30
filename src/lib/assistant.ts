@@ -5,6 +5,7 @@ import { db, tx } from './db';
 import { getSettings, saveSettings, type Settings } from './settings';
 import { applyOrderUpdate, ORDER_STATUSES } from './orders';
 import { slugify } from './slug';
+import type { Permission } from './rbac';
 
 type Args = Record<string, unknown>;
 type Val = string | number | null;
@@ -56,6 +57,53 @@ export const TOOLS = [
   }),
 ];
 export const WRITE_TOOLS = new Set(TOOLS.map((t) => t.function.name).filter((n) => n.startsWith('update_') || n.startsWith('save_') || n.startsWith('delete_') || n === 'duplicate_product' || n === 'bulk_products'));
+
+/** Returns the RBAC permission required to invoke or read from the specified assistant tool. */
+export function toolPermission(tool: string, args?: Record<string, unknown>): Permission {
+  switch (tool) {
+    case 'store_overview':
+      return 'dashboard.view';
+    case 'get_settings':
+      return 'settings.view';
+    case 'search_products':
+    case 'get_product':
+      return 'products.view';
+    case 'find_orders':
+      return 'orders.view';
+    case 'list_categories':
+      return 'categories.view';
+    case 'list_discounts':
+      return 'discounts.view';
+    case 'list_pages':
+      return 'pages.manage';
+
+    // Write tools
+    case 'update_order':
+      return 'orders.edit';
+    case 'save_product':
+      return args?.id ? 'products.edit' : 'products.create';
+    case 'delete_product':
+      return 'products.delete';
+    case 'duplicate_product':
+      return 'products.create';
+    case 'bulk_products':
+      return args?.action === 'delete' ? 'products.delete' : 'products.edit';
+    case 'save_category':
+    case 'save_collection':
+    case 'delete_collection':
+      return 'categories.manage';
+    case 'save_discount':
+    case 'delete_discount':
+      return 'discounts.manage';
+    case 'save_page':
+    case 'delete_page':
+      return 'pages.manage';
+    case 'update_settings':
+      return 'settings.manage';
+    default:
+      return 'settings.manage'; // fallback safest
+  }
+}
 
 const int = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : undefined);
 const text = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, '').trim().slice(0, n) : undefined);

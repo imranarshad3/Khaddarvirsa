@@ -2,7 +2,7 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { hit, peek } from './rateLimit';
+import { clearRateLimit, hit, peek } from './rateLimit';
 import { db } from './db';
 import { hasPermissionRule, type Permission, type Role } from './rbac';
 
@@ -179,4 +179,7 @@ export async function loginThrottled(ip: string) {
 }
 export async function recordLoginFailure(ip: string) {
   await hit(`login:${ip}`, 15 * 60);
+}
+export async function clearLoginThrottle(ip: string) {
+  await clearRateLimit(`login:${ip}`);
 }

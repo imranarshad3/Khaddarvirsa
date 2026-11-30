@@ -2,10 +2,29 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { db } from './db';
 
-/** Visitor IP as Vercel reports it (first x-forwarded-for entry). */
+function isValidIp(ip: string): boolean {
+  if (/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) {
+    return ip.split('.').every((part) => {
+      const n = Number(part);
+      return n >= 0 && n <= 255;
+    });
+  }
+  return /^[0-9a-fA-F:]{2,39}$/.test(ip);
+}
+
+/** Visitor IP as reported by trusted edge/proxy headers to mitigate spoofing. */
 export async function clientIp() {
   const h = await headers();
-  return h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || 'local';
+  const vercelIp = h.get('x-vercel-forwarded-for')?.split(',')[0].trim();
+  if (vercelIp && isValidIp(vercelIp)) return vercelIp;
+
+  const realIp = h.get('x-real-ip')?.trim();
+  if (realIp && isValidIp(realIp)) return realIp;
+
+  const forwarded = h.get('x-forwarded-for')?.split(',')[0].trim();
+  if (forwarded && isValidIp(forwarded)) return forwarded;
+
+  return 'local';
 }
 
 /**
@@ -28,4 +47,9 @@ export async function peek(key: string) {
   const row = (await db().prepare('SELECT count FROM rate_limits WHERE key = ? AND reset_at > ?')
     .get(key, Math.floor(Date.now() / 1000))) as { count: number } | undefined;
   return Number(row?.count ?? 0);
+}
+
+/** Clears the rate limit counter for a given key (e.g. on successful authentication). */
+export async function clearRateLimit(key: string) {
+  await db().prepare('DELETE FROM rate_limits WHERE key = ?').run(key);
 }

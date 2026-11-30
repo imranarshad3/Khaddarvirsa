@@ -2,7 +2,7 @@
 // Groq photo assistant (same provider and model default as the Rugistan admin). Suggestions only: nothing is saved here.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { isAdmin } from '@/lib/auth';
+import { hasPermission, isAdmin } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { imageUrl } from '@/lib/catalog';
 import { sniffImage, UPLOAD_DIR } from '@/lib/uploads';
@@ -38,6 +38,8 @@ async function photo(form: FormData): Promise<string | null> {
 
 export async function suggestProductCopy(form: FormData): Promise<Result> {
   if (!(await isAdmin())) return { ok: false, error: 'Please log in again.' };
+  const canCopy = (await hasPermission('products.create')) || (await hasPermission('products.edit'));
+  if (!canCopy) return { ok: false, error: 'Permission denied: you lack permission to create or edit products.' };
   const key = process.env.GROQ_API_KEY;
   if (!key) return { ok: false, error: 'Add GROQ_API_KEY to the server environment to enable the assistant.' };
   const now = Date.now();

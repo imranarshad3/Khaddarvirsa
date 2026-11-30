@@ -5,6 +5,7 @@ import { clientIp } from '@/lib/rateLimit';
 import {
   adminConfigured,
   checkPassword,
+  clearLoginThrottle,
   clerkConfigured,
   clerkUserIsAdmin,
   isAdmin,
@@ -29,6 +30,7 @@ async function login(form: FormData) {
     await recordLoginFailure(ip);
     redirect('/admin/login?e=1');
   }
+  await clearLoginThrottle(ip);
   await startSession();
   redirect('/admin');
 }
@@ -39,6 +41,7 @@ async function clerkLogin(token: string): Promise<{ ok: true } | { ok: false; er
   if (await loginThrottled(ip)) return { ok: false, error: 'Too many attempts. Try again in 15 minutes.' };
   const r = await clerkUserIsAdmin(String(token ?? ''));
   if (r === 'ok') {
+    await clearLoginThrottle(ip);
     await startSession();
     return { ok: true };
   }
