@@ -7,6 +7,7 @@ import {
   verifyPasswordResetToken,
   authenticateTeamMember,
   createInvitation,
+  deleteInvitation,
   deleteMember,
   hashPassword,
   hashToken,
@@ -310,12 +311,56 @@ async function runTests() {
   assert.equal((await authenticateTeamMember(owner.email as string, 'OwnerSecret123!')).ok, false, 'Old password must stop working');
   assert.equal(await verifyPasswordResetToken(goodToken), null, 'A used link must not work twice');
 
+  // 14. SuperAdmin can revoke access and remove team members
+  console.log('Test 14: SuperAdmin revoking access, removing members, and deleting invitations...');
+  // Create a member to test with
+  const testMemberPw = hashPassword('TestMember123!');
+  const insMember = await d.prepare(
+    "INSERT INTO team_members (name, email, password_hash, role, permissions, status) VALUES ('Test Revoke', 'revoke_target@test.local', ?, 'staff', '[]', 'active')"
+  ).run(testMemberPw);
+  const targetId = Number(insMember.lastInsertRowid);
+
+  // SuperAdmin (actorId 0, role owner) revokes access
+  const revokeAccessRes = await setMemberStatus(targetId, 'suspended', {
+    actorId: 0,
+    actorEmail: 'owner@khaddarvirsa.store',
+    actorRole: 'owner',
+  });
+  assert.equal(revokeAccessRes.ok, true, 'SuperAdmin must be able to revoke member access');
+  const suspendedCheck = (await d.prepare('SELECT status FROM team_members WHERE id = ?').get(targetId)) as DbRow;
+  assert.equal(suspendedCheck.status, 'suspended');
+
+  // SuperAdmin removes member from team
+  const removeRes = await deleteMember(targetId, {
+    actorId: 0,
+    actorEmail: 'owner@khaddarvirsa.store',
+    actorRole: 'owner',
+  });
+  assert.equal(removeRes.ok, true, 'SuperAdmin must be able to remove member from team');
+  const removedCheck = await d.prepare('SELECT 1 FROM team_members WHERE id = ?').get(targetId);
+  assert.equal(removedCheck, undefined, 'Member should be deleted');
+
+  // SuperAdmin deletes an invitation record
+  const testInv = await createInvitation({
+    email: 'del_inv@test.local',
+    role: 'staff',
+    actorId: 0,
+    actorEmail: 'owner@khaddarvirsa.store',
+  });
+  if (testInv.ok) {
+    const delInvRes = await deleteInvitation(testInv.invitation.id, {
+      actorId: 0,
+      actorEmail: 'owner@khaddarvirsa.store',
+    });
+    assert.equal(delInvRes.ok, true, 'SuperAdmin can delete an invitation record');
+  }
+
   // Clean test records
   await d.prepare("DELETE FROM team_audit_logs WHERE target_email LIKE '%@test.local'").run();
   await d.prepare("DELETE FROM team_invitations WHERE email LIKE '%@test.local'").run();
   await d.prepare("DELETE FROM team_members WHERE email LIKE '%@test.local'").run();
 
-  console.log('--- All 13 Team Management Integration & Security Tests Passed (100% OK) ---');
+  console.log('--- All 14 Team Management Integration & Security Tests Passed (100% OK) ---');
 }
 
 runTests().catch((e) => {

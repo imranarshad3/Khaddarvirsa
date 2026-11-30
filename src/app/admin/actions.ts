@@ -14,6 +14,7 @@ import {
   createInvitation,
   resendInvitation,
   revokeInvitation,
+  deleteInvitation,
   updateMemberRole,
   setMemberStatus,
   deleteMember,
@@ -547,6 +548,7 @@ export async function toggleMemberStatusAction(form: FormData) {
     const res = await setMemberStatus(id, status, {
       actorId: actor.id,
       actorEmail: actor.email,
+      actorRole: actor.role,
       clientIp: ip,
     });
 
@@ -570,6 +572,7 @@ export async function deleteMemberAction(form: FormData) {
     const res = await deleteMember(id, {
       actorId: actor.id,
       actorEmail: actor.email,
+      actorRole: actor.role,
       clientIp: ip,
     });
 
@@ -579,6 +582,29 @@ export async function deleteMemberAction(form: FormData) {
     if (isNextRedirect(err)) throw err;
     console.error('deleteMemberAction failed:', err);
     fail(back, err instanceof Error ? err.message : 'Failed to delete member.');
+  }
+}
+
+export async function deleteInvitationAction(form: FormData) {
+  const back = '/admin/team';
+  try {
+    const actor = await requirePermission('team.manage');
+    const id = int(form, 'id');
+    if (!id) fail(back, 'Invitation ID required.');
+
+    const ip = await clientIp();
+    const res = await deleteInvitation(id, {
+      actorId: actor.id,
+      actorEmail: actor.email,
+      clientIp: ip,
+    });
+
+    if (!res.ok) fail(back, res.error);
+    redirect('/admin/team?saved=1');
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    console.error('deleteInvitationAction failed:', err);
+    fail(back, err instanceof Error ? err.message : 'Failed to delete invitation.');
   }
 }
 

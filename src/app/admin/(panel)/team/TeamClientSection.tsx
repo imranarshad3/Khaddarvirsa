@@ -7,6 +7,7 @@ import ConfirmButton from '../ConfirmButton';
 import { BTN_DARK, Card } from '../ui';
 import {
   deleteMemberAction,
+  deleteInvitationAction,
   inviteTeamMember,
   resendInvitationAction,
   revokeInvitationAction,
@@ -145,6 +146,9 @@ export default function TeamClientSection({
                 {members.map((m) => {
                   const isSelf = currentUser.id === m.id;
                   const isOwner = m.role === 'owner';
+                  // SuperAdmin (owner) can revoke access and remove any team member.
+                  // Non-owner managers can only manage non-owners. No one can remove themselves.
+                  const canManageMember = canManage && (currentUser.role === 'owner' || !isOwner) && !isSelf;
                   return (
                     <tr key={m.id} className="transition-colors hover:bg-soft/50">
                       <td className="py-3">
@@ -158,7 +162,7 @@ export default function TeamClientSection({
                       </td>
                       <td>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             m.status === 'active'
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-red-100 text-sale'
@@ -169,7 +173,7 @@ export default function TeamClientSection({
                               m.status === 'active' ? 'bg-emerald-600' : 'bg-red-600'
                             }`}
                           />
-                          {m.status === 'active' ? 'Active' : 'Suspended'}
+                          {m.status === 'active' ? 'Active' : 'Access Revoked'}
                         </span>
                       </td>
                       <td className="text-[13px] text-muted">
@@ -180,7 +184,7 @@ export default function TeamClientSection({
                       </td>
                       <td className="text-right">
                         <div className="flex items-center justify-end gap-2">
-                          {canManage && (
+                          {canManageMember && (
                             <button
                               type="button"
                               onClick={() => openEditModal(m)}
@@ -189,7 +193,7 @@ export default function TeamClientSection({
                               Edit Role
                             </button>
                           )}
-                          {canManage && !isOwner && !isSelf && (
+                          {canManageMember && (
                             <form action={toggleMemberStatusAction}>
                               <input type="hidden" name="id" value={m.id} />
                               <input
@@ -200,27 +204,27 @@ export default function TeamClientSection({
                               <ConfirmButton
                                 message={
                                   m.status === 'active'
-                                    ? `Suspend ${m.name}'s account? They will lose access immediately.`
-                                    : `Reactivate ${m.name}'s account?`
+                                    ? `Revoke access for ${m.name}? They will lose access immediately and cannot sign in.`
+                                    : `Restore access for ${m.name}?`
                                 }
-                                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                                   m.status === 'active'
-                                    ? 'border-sale/30 text-sale hover:bg-sale/10'
+                                    ? 'border-amber-500/40 bg-amber-50/50 text-amber-900 hover:bg-amber-100'
                                     : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
                                 }`}
                               >
-                                {m.status === 'active' ? 'Suspend' : 'Reactivate'}
+                                {m.status === 'active' ? 'Revoke Access' : 'Restore Access'}
                               </ConfirmButton>
                             </form>
                           )}
-                          {canManage && !isOwner && !isSelf && (
+                          {canManageMember && (
                             <form action={deleteMemberAction}>
                               <input type="hidden" name="id" value={m.id} />
                               <ConfirmButton
-                                message={`Are you sure you want to permanently remove ${m.name}?`}
-                                className="rounded-full border border-sale/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-sale hover:bg-sale/10"
+                                message={`Are you sure you want to permanently remove ${m.name} from the team?`}
+                                className="rounded-full border border-sale/40 bg-white px-2.5 py-1 text-[11px] font-semibold text-sale hover:bg-sale/10"
                               >
-                                Delete
+                                Remove
                               </ConfirmButton>
                             </form>
                           )}
@@ -301,6 +305,17 @@ export default function TeamClientSection({
                                 className="rounded-full border border-sale/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-sale hover:bg-sale/10"
                               >
                                 Revoke
+                              </ConfirmButton>
+                            </form>
+                          )}
+                          {canManage && inv.status !== 'pending' && (
+                            <form action={deleteInvitationAction}>
+                              <input type="hidden" name="id" value={inv.id} />
+                              <ConfirmButton
+                                message={`Delete invitation record for ${inv.email}?`}
+                                className="rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-muted hover:border-sale hover:text-sale"
+                              >
+                                Delete
                               </ConfirmButton>
                             </form>
                           )}
