@@ -25,6 +25,12 @@ export type Settings = {
   /** Easypaisa wallet. An empty number hides the option at checkout. */
   easypaisa: { title: string; number: string };
   sliders: { img: string; link: string }[];
+  /** Homepage copy and hero photos the admin can edit. Empty means "use the built-in wording", which is translated to Urdu; admin text is shown as typed. */
+  home_hero: { title: string; text: string }[];
+  home_perks: { title: string; text: string }[];
+  home_craft_title: string;
+  home_craft_text: string;
+  home_hero_photos: { img: string; focus: number }[];
   seo_title: string;
   seo_description: string;
   /** Order notifications. Recipients and switches live here; API credentials stay in server env vars. */
@@ -38,7 +44,9 @@ const DEFAULTS: Settings = {
   store_name: 'Khaddar Virsa', top_bar_text: [], sale_title: 'Sale', sale_color: '#B70000',
   sale_enabled: true, sale_headline: '', sale_text: '', sale_banner: '', sale_ends_at: '', menu_pages: [],
   shipping_charges: 0, free_shipping_over: 0, contact: { address: [], email: [], phone: [] }, whatsapp_number: '',
-  social: [], bank_details: [], bank_note: '', easypaisa: { title: '', number: '' }, sliders: [], seo_title: 'Khaddar Virsa', seo_description: '',
+  social: [], bank_details: [], bank_note: '', easypaisa: { title: '', number: '' }, sliders: [],
+  home_hero: [], home_perks: [], home_craft_title: '', home_craft_text: '', home_hero_photos: [],
+  seo_title: 'Khaddar Virsa', seo_description: '',
   // Email on by default: that is what the shop did before these switches existed. WhatsApp needs an approved template first.
   notify_email_enabled: true, notify_email_to: '', notify_whatsapp_enabled: false, notify_whatsapp_to: '',
 };

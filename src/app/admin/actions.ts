@@ -354,6 +354,23 @@ export async function saveHomepage(form: FormData) {
   redirect('/admin/homepage?saved=1');
 }
 
+/** Homepage copy and hero photos. Separate from the slider form so saving one cannot wipe the other. */
+export async function saveHomepageContent(form: FormData) {
+  await requirePermission('settings.manage');
+  const pairs = (k: string) => pipes(form, k).filter((p) => p[0]).map(([title, text = '']) => ({ title, text }));
+  const home_hero_photos = pipes(form, 'home_hero_photos').filter((p) => p[0]).map(([img, focus = '']) => ({
+    img, focus: Math.min(100, Math.max(0, Math.round(Number(focus)) || 50)),
+  }));
+  let added: string | null = null;
+  try { added = await saveImage(form.get('new_hero_photo')); } catch (e) { fail('/admin/homepage', (e as Error).message); }
+  if (added) home_hero_photos.push({ img: added, focus: 50 });
+  await saveSettings({
+    home_hero: pairs('home_hero'), home_perks: pairs('home_perks'),
+    home_craft_title: str(form, 'home_craft_title'), home_craft_text: str(form, 'home_craft_text'), home_hero_photos,
+  });
+  redirect('/admin/homepage?saved=1');
+}
+
 export async function savePage(form: FormData) {
   await requirePermission('pages.manage');
   const slug = slugify(str(form, 'slug'));

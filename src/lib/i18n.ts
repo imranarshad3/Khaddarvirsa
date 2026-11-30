@@ -3,6 +3,13 @@ export const LANG_COOKIE = 'lang';
 
 /** English UI text → Urdu. Missing keys (and all catalogue/admin text) fall back to English. */
 export const UR: Record<string, string> = {
+  // My account
+  'My account': 'میرا اکاؤنٹ', 'Your orders': 'آپ کے آرڈرز', 'Sign out': 'سائن آؤٹ', 'No orders yet.': 'ابھی کوئی آرڈر نہیں۔',
+  'See all your orders': 'اپنے تمام آرڈرز دیکھیں',
+  'No password. Enter your mobile number and any one of your order numbers.': 'کوئی پاس ورڈ نہیں۔ اپنا موبائل نمبر اور اپنا کوئی ایک آرڈر نمبر درج کریں۔',
+  'Your order number starts with KK and is in your order confirmation message. You stay signed in on this device for 30 days.': 'آپ کا آرڈر نمبر KK سے شروع ہوتا ہے اور آپ کے آرڈر کی تصدیقی پیغام میں موجود ہے۔ آپ اس ڈیوائس پر 30 دن تک سائن ان رہیں گے۔',
+  'Track an order': 'آرڈر ٹریک کریں', 'Keep shopping': 'خریداری جاری رکھیں', 'WhatsApp help': 'واٹس ایپ مدد',
+  'Admin panel': 'ایڈمن پینل', 'Manage orders, products and content': 'آرڈرز، پروڈکٹس اور مواد کا انتظام کریں', 'Open': 'کھولیں',
   // Navigation & layout
   'Home': 'ہوم', 'Menu': 'مینو', 'Open menu': 'مینو کھولیں', 'Close menu': 'مینو بند کریں', 'Shop': 'خریداری', 'Shop All': 'سب دیکھیں', 'Shop all': 'سب دیکھیں',
   'Shop now': 'ابھی خریدیں', 'Shop the sale': 'سیل دیکھیں', 'Show categories': 'کیٹیگریز دکھائیں', 'View all': 'سب دیکھیں', 'Help': 'مدد', 'Contact': 'رابطہ',

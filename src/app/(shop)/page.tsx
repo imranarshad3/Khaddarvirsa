@@ -18,7 +18,8 @@ export default async function HomePage() {
   const [sections, best] = await Promise.all([homeSections(8), bestSellers(8)]);
   const cats = (await navigation());
   const pics = (ps: { img: string | null; in_stock: number }[]) => ps.filter((p) => p.in_stock).slice(0, 2).map((p) => imageUrl(p.img, 'product', '1600x900_cover'));
-  const lines = [
+  // Admin → Homepage can replace this copy; the built-in wording stays as the fallback so an empty setting changes nothing.
+  const lines = s.home_hero.length ? s.home_hero.map((h) => [h.title, h.text]) : [
     [t('Elegance Woven Into Every Thread.'), t('Handwoven Pakistani khaddar in pure cotton, with a handloom texture made with care.')],
     [t('Crafted for Every Season.'), t('Breathable weaves for warm days and rich, soft cloth for winter.')],
     [t('Heritage in Every Weave.'), t('Traditional looms, timeless colours, tailored to your style.')],
@@ -30,7 +31,9 @@ export default async function HomePage() {
   })))).filter((b) => b.images.length === 2);
   // Lifestyle photos (from the Rugistan assets) lead each banner; product shots stay as the fallback.
   // focus = where the person stands across the photo (%), so phones crop around them.
-  const heroPhotos: [string, number][] = [['/hero/shop-hero-wide.webp', 66], ['/hero/about-hero-wide.webp', 62], ['/hero/product-craft-courtyard.webp', 64]];
+  const heroPhotos: [string, number][] = s.home_hero_photos.length
+    ? s.home_hero_photos.map((h) => [h.img, h.focus] as [string, number])
+    : [['/hero/shop-hero-wide.webp', 66], ['/hero/about-hero-wide.webp', 62], ['/hero/product-craft-courtyard.webp', 64]];
   banners.forEach((b, k) => { if (heroPhotos[k]) { b.images = [heroPhotos[k][0], ...b.images]; b.focus = heroPhotos[k][1]; } });
   const onSale = (await saleProducts());
   const maxOff = Math.max(0, ...onSale.map(discountPercent));
@@ -39,7 +42,7 @@ export default async function HomePage() {
     href: '/today-sale', cta: t('Shop the sale'), images: ['/hero/collections-hero-wide.webp', ...pics(onSale)], focus: 82,
   });
   const sale = { title: s.sale_title, color: s.sale_color };
-  const perks = [
+  const perks = s.home_perks.length ? s.home_perks.map((pk) => [pk.title, pk.text]) : [
     [t('Premium Fabrics'), t('Pure cotton, soft on skin')],
     [t('Handwoven Khaddar'), t('Woven with patience and care')],
     [t('Cash on Delivery'), t('Pay at your door, across Pakistan')],
@@ -111,10 +114,10 @@ export default async function HomePage() {
         <div className="container-kk grid gap-8 py-16 md:grid-cols-2 md:items-center md:py-20">
           <div>
             <p className="eyebrow !text-sand">{t('Our craftsmanship')}</p>
-            <h2 className="font-display mt-3 text-[34px] leading-tight text-white md:text-[44px]">{t('A Story of Heritage, Craft & Grace')}</h2>
+            <h2 className="font-display mt-3 text-[34px] leading-tight text-white md:text-[44px]">{s.home_craft_title || t('A Story of Heritage, Craft & Grace')}</h2>
           </div>
           <div>
-            <p className="text-[17px]">{t('Every {store} suit celebrates Pakistani weaving traditions and the skilled hands that bring khaddar to life: fine fabrics, handloom weaving and individual character.').replace('{store}', s.store_name)}</p>
+            <p className="text-[17px]">{s.home_craft_text || t('Every {store} suit celebrates Pakistani weaving traditions and the skilled hands that bring khaddar to life: fine fabrics, handloom weaving and individual character.').replace('{store}', s.store_name)}</p>
             <Link href="/about-us" className="mt-6 inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.2em] text-sand hover:text-white">{t('Discover our story')} <ArrowRight className="h-4 w-4" /></Link>
           </div>
         </div>
