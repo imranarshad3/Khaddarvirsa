@@ -33,6 +33,11 @@ CREATE TABLE IF NOT EXISTS products (
   created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS products_sub ON products(sub_category_id);
+CREATE TABLE IF NOT EXISTS bundle_items (
+  bundle_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,   -- the deal product the customer buys
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,  -- one piece inside it
+  PRIMARY KEY (bundle_id, product_id)
+);
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY, number TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT, city TEXT NOT NULL, address TEXT NOT NULL, remarks TEXT,

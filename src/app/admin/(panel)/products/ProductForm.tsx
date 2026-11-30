@@ -9,6 +9,11 @@ import ImagePicker from '../ImagePicker';
 export default async function ProductForm({ p }: { p?: Product }) {
   const subs = (await db().prepare(`SELECT s.id, s.name, c.name cat FROM sub_categories s JOIN categories c ON c.id = s.category_id ORDER BY c.order_no, s.order_no, s.name`)
     .all()) as { id: number; name: string; cat: string }[];
+  const others = (await db().prepare('SELECT id, title, code, price FROM products WHERE id != ? ORDER BY title')
+    .all(p?.id ?? 0)) as { id: number; title: string; code: string | null; price: number }[];
+  const inside = p
+    ? ((await db().prepare('SELECT product_id FROM bundle_items WHERE bundle_id = ?').all(p.id)) as { product_id: number }[]).map((r) => r.product_id)
+    : [];
   return (
     <div className="pb-20">
       <form action={saveProduct} className="grid gap-5 lg:grid-cols-[1fr_340px]">
@@ -33,6 +38,15 @@ export default async function ProductForm({ p }: { p?: Product }) {
             </div>
           </Card>
           <AiAssistant enabled={Boolean(process.env.GROQ_API_KEY)} />
+          <More title={`Bundle deal — sell two or three pieces at one price${inside.length ? ` (${inside.length} inside)` : ''}`}>
+            <p className="text-[13px] text-muted">
+              Pick the pieces this deal contains, then set the deal price above. Hold Ctrl (or ⌘ on a Mac) to pick more than one.
+              Leave it empty for a normal product. The customer buys this one product; the pieces are shown on its page.
+            </p>
+            <select name="bundle_items" multiple size={10} defaultValue={inside.map(String)} className="field h-auto py-2">
+              {others.map((o) => <option key={o.id} value={o.id}>{o.title}{o.code ? ` · ${o.code}` : ''} — Rs {o.price.toLocaleString()}</option>)}
+            </select>
+          </More>
           <More title="More options (web address, video, Google)">
             <Field label="Web address (URL alias)" name="alias" defaultValue={p?.alias} hint="Leave empty and it is made from the name and code." />
             <Field label="YouTube video link" name="youtube_link" type="url" defaultValue={p?.youtube_link ?? ''} />

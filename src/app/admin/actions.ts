@@ -8,6 +8,7 @@ import { saveImage } from '@/lib/uploads';
 import { getSettings, homePhotoRows, homeTextRows, saveSettings, type Settings } from '@/lib/settings';
 import { applyOrderUpdate, normalizePhone } from '@/lib/orders';
 import { parseCsv } from '@/lib/csv';
+import { bundleChoice } from '@/lib/catalog';
 import { slugify } from '@/lib/slug';
 import { clientIp, hit } from '@/lib/rateLimit';
 import {
@@ -107,6 +108,13 @@ export async function saveProduct(form: FormData) {
     if (isUnique(e)) fail(back, `Another product already uses the alias "${alias}".`);
     throw e;
   }
+  // A bundle is this same product plus the pieces it contains; replaced in one transaction so a failure
+  // can never leave a bundle half empty.
+  const inside = bundleChoice(form.getAll('bundle_items'), newId);
+  await tx(async (d) => {
+    await d.prepare('DELETE FROM bundle_items WHERE bundle_id = ?').run(newId);
+    for (const pid of inside) await d.prepare('INSERT OR IGNORE INTO bundle_items (bundle_id, product_id) VALUES (?, ?)').run(newId, pid);
+  });
   redirect(`/admin/products/${newId}?saved=1`);
 }
 

@@ -2,7 +2,7 @@ import { getT } from '@/lib/lang';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { imageUrl, productByAlias, relatedProducts } from '@/lib/catalog';
+import { bundleItems, imageUrl, productByAlias, relatedProducts } from '@/lib/catalog';
 import { getSettings, siteUrl } from '@/lib/settings';
 import { discountPercent, unitPrice } from '@/lib/pricing';
 import { SectionBar, JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
@@ -42,6 +42,9 @@ export default async function ProductPage({ params }: Props) {
   const related = (await relatedProducts(p));
   const reviews = (await productReviews(p.id));
   const stars = reviewStars(reviews);
+  // A bundle is an ordinary product that contains others; empty for every normal product.
+  const inside = (await bundleItems(p.id));
+  const separate = inside.reduce((a, x) => a + unitPrice(x), 0);
   const base = siteUrl();
   const crumbs = [
     { name: p.cat_name, href: `/main-category/${p.cat_alias}` },
@@ -107,6 +110,13 @@ export default async function ProductPage({ params }: Props) {
             {off > 0 && <span className="rounded-full bg-sale/10 px-3 py-1 text-[13px] font-semibold uppercase tracking-[0.12em] text-sale">{t('Save')} Rs {(p.price - price).toLocaleString()} · {off}%</span>}
           </div>
 
+          {inside.length > 0 && (
+            <p className="mt-4 text-[15px] text-ink-2">
+              <a href="#inside" className="font-semibold text-gold-dark underline decoration-gold/40 underline-offset-4">{inside.length} {t('pieces in this deal')}</a>
+              {separate > price && <> · {t('Save')} Rs {(separate - price).toLocaleString()} {t('against buying them separately')}</>}
+            </p>
+          )}
+
           <p className="mt-5 flex items-center gap-2.5 text-[15px]">
             <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${p.in_stock ? 'bg-green-600 shadow-[0_0_0_4px_rgba(22,163,74,.15)]' : 'bg-sale'}`} />
             {p.in_stock ? <span className="font-medium text-green-800">{t('In stock, ready to ship')}</span> : <span className="font-medium text-sale">{t('Out of stock')}</span>}
@@ -144,6 +154,17 @@ export default async function ProductPage({ params }: Props) {
           <div className="border-t border-line pt-6"><PaymentLogos /></div>
         </div>
       </div>
+
+      {inside.length > 0 && (
+        <section id="inside" className="container-kk mb-16 scroll-mt-32">
+          <SectionBar title="What is inside this deal" />
+          <p className="-mt-4 mb-6 text-[15px] text-ink-2">
+            {t('Bought separately')} Rs {separate.toLocaleString()} · {t('in this deal')} <span className="font-semibold text-ink">Rs {price.toLocaleString()}</span>
+            {separate > price && <span className="font-semibold text-sale"> · {t('you save')} Rs {(separate - price).toLocaleString()}</span>}
+          </p>
+          <ProductGrid products={inside} sale={{ title: s.sale_title, color: s.sale_color }} />
+        </section>
+      )}
 
       {reviews.length > 0 && stars && (
         <section id="reviews" className="container-kk mb-16 scroll-mt-32">

@@ -91,6 +91,20 @@ export async function relatedProducts(p: Product, limit = 8) {
     .all(p.sub_category_id, p.id, limit)) as ProductRow[];
 }
 
+/**
+ * The pieces inside a bundle product, as ordinary product rows: a bundle is a normal product with one
+ * combined price, so the cart, checkout and orders need to know nothing about bundles.
+ */
+export async function bundleItems(bundleId: number) {
+  return (await db().prepare(`${PRODUCT_SELECT} JOIN bundle_items b ON b.product_id = p.id
+    WHERE b.bundle_id = ? AND p.hidden = 0 ORDER BY ${AVAILABLE_FIRST}`).all(bundleId)) as ProductRow[];
+}
+
+/** The pieces an admin picked for a bundle: real ids only, no duplicates, never the bundle itself. */
+export function bundleChoice(raw: unknown[], selfId: number | null) {
+  return [...new Set(raw.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n !== selfId))].slice(0, 12);
+}
+
 /** Homepage Best sellers: Premium products from every category, in their admin position. */
 export async function bestSellers(limit = 8) {
   return (await db().prepare(`${PRODUCT_SELECT} WHERE p.premium > 0 AND p.hidden = 0 ORDER BY ${PREMIUM_FIRST} LIMIT ?`).all(limit)) as ProductRow[];
