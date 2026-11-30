@@ -116,6 +116,18 @@ CREATE TABLE IF NOT EXISTS notification_log (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (order_number, channel)
 );
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  order_number TEXT NOT NULL,             -- the order that proves the customer bought this piece
+  name TEXT NOT NULL,                     -- taken from the order, shown as the first name only
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  body TEXT NOT NULL DEFAULT '',
+  approved INTEGER NOT NULL DEFAULT 0,    -- nothing shows in the shop until an admin approves it
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (product_id, order_number)       -- one review per piece per order
+);
+CREATE INDEX IF NOT EXISTS reviews_product ON reviews(product_id, approved);
 CREATE INDEX IF NOT EXISTS idx_notification_log_created ON notification_log(created_at);
 CREATE INDEX IF NOT EXISTS idx_team_members_email ON team_members(email);
 CREATE INDEX IF NOT EXISTS idx_team_members_status ON team_members(status);

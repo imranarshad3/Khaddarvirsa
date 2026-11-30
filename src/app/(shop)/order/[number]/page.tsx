@@ -6,6 +6,7 @@ import { orderByNumber, PAYMENT_METHODS } from '@/lib/orders';
 import { getSettings, whatsappLink } from '@/lib/settings';
 import { rs } from '@/lib/pricing';
 import { CheckIcon, TruckIcon, WhatsappIcon, PinIcon, ArrowRight } from '@/components/icons';
+import ReviewForm from '@/components/product/ReviewForm';
 
 export const metadata: Metadata = { title: 'Your order', robots: { index: false } };
 
@@ -121,6 +122,18 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
               <div className="flex gap-3"><TruckIcon className="mt-0.5 h-5 w-5 shrink-0 text-gold-dark" /><div><p className="font-semibold text-ink">{t(PAYMENT_METHODS[o.payment_method])}</p><p className="text-muted">{t(o.payment_method === 'cod' ? 'Pay when your parcel arrives.' : 'Dispatched once payment is received.')}</p></div></div>
             </div>
           </div>
+
+          {(o.status === 'shipped' || o.status === 'delivered') && o.items.some((i) => i.product_id) && (
+            <div className={card}>
+              <p className={eyebrow}>{t('Review your order')}</p>
+              <p className="mt-2 text-[15px] text-body">{t('Your words help other customers choose. Rate what you received.')}</p>
+              <div className="mt-4 grid gap-4">
+                {o.items.filter((i) => i.product_id).map((i) => (
+                  <ReviewForm key={i.id} order={o.number} productId={Number(i.product_id)} title={i.title} />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <aside className={`${card} h-fit md:sticky md:top-28`}>

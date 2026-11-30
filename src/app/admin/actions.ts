@@ -407,6 +407,19 @@ export async function deletePage(form: FormData) {
   redirect('/admin/pages?saved=1');
 }
 
+// Reviews are content about a product, so whoever may edit products may moderate them; no new permission.
+export async function approveReview(form: FormData) {
+  await requirePermission('products.edit');
+  await db().prepare('UPDATE reviews SET approved = 1 WHERE id = ?').run(int(form, 'id'));
+  redirect('/admin/reviews?saved=1');
+}
+
+export async function deleteReview(form: FormData) {
+  await requirePermission('products.edit');
+  await db().prepare('DELETE FROM reviews WHERE id = ?').run(int(form, 'id'));
+  redirect('/admin/reviews?saved=1');
+}
+
 export async function deleteSubscriber(form: FormData) {
   await requirePermission('settings.manage');
   await db().prepare('DELETE FROM subscribers WHERE id = ?').run(int(form, 'id'));

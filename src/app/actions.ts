@@ -9,6 +9,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { notifyNewOrder } from '@/lib/notify';
 import { endCustomerSession, startCustomerSession } from '@/lib/customer';
+import { reviewRejection } from '@/lib/reviews';
 
 /** Current server prices and totals for the cart, so the customer never sees stale prices at checkout. */
 export async function quoteCart(items: { id: number; qty: number }[], code?: string) {
@@ -59,6 +60,30 @@ export async function searchSuggest(q: string) {
       price: unitPrice(p), was: unitPrice(p) < p.price ? p.price : null, inStock: Boolean(p.in_stock),
     })),
   };
+}
+
+/**
+ * A review is accepted only from an order that actually contains the piece. The order number is the proof,
+ * exactly as it is for viewing the order itself, so no extra login is needed. Nothing is published here:
+ * every review waits for an admin.
+ */
+export async function submitReview(_: unknown, form: FormData): Promise<{ ok: boolean; message: string }> {
+  const number = String(form.get('order') ?? '').trim().toUpperCase();
+  const productId = Number(form.get('product_id'));
+  const rating = Number(form.get('rating'));
+  const body = String(form.get('body') ?? '').trim().slice(0, 600);
+  const noMatch = { ok: false, message: 'Sorry, we could not match this to your order.' };
+  if (!/^KK[0-9A-F]{10}$/.test(number) || !Number.isInteger(productId) || productId < 1) return noMatch;
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, message: 'Please pick a rating from 1 to 5 stars.' };
+  if ((await hit(`review:${await clientIp()}`, 60 * 60)) > 20) return { ok: false, message: 'Too many reviews from your connection. Please try again later.' };
+  const o = await orderByNumber(number);
+  const rejected = reviewRejection(o, productId);
+  if (rejected || !o) return { ok: false, message: rejected ?? noMatch.message };
+  // UNIQUE (product_id, order_number) makes the second attempt a no-op instead of a duplicate.
+  const r = await db().prepare('INSERT OR IGNORE INTO reviews (product_id, order_number, name, rating, body) VALUES (?, ?, ?, ?, ?)')
+    .run(productId, number, o.name, rating, body);
+  if (!r.changes) return { ok: false, message: 'You have already reviewed this piece. Thank you!' };
+  return { ok: true, message: 'Thank you! Your review will appear once we have read it.' };
 }
 
 export async function subscribe(_: unknown, form: FormData): Promise<{ ok: boolean; message: string }> {

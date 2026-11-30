@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --conditions=react-server src/lib/settings.test.ts && tsx src/lib/pricing.test.ts && tsx src/lib/search.test.ts && tsx src/lib/csv.test.ts && tsx src/lib/rbac.test.ts && tsx --conditions=react-server src/lib/security.test.ts && tsx --conditions=react-server src/lib/customer.test.ts && tsx --conditions=react-server src/lib/team.test.ts && tsx --conditions=react-server src/lib/notify.test.ts && tsx --conditions=react-server src/lib/orders.test.ts",
+    "test": "tsx --conditions=react-server src/lib/settings.test.ts && tsx src/lib/pricing.test.ts && tsx src/lib/search.test.ts && tsx src/lib/csv.test.ts && tsx src/lib/rbac.test.ts && tsx --conditions=react-server src/lib/security.test.ts && tsx --conditions=react-server src/lib/customer.test.ts && tsx --conditions=react-server src/lib/team.test.ts && tsx --conditions=react-server src/lib/notify.test.ts && tsx --conditions=react-server src/lib/orders.test.ts && tsx --conditions=react-server src/lib/reviews.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

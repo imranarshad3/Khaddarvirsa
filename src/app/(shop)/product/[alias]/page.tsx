@@ -11,6 +11,8 @@ import ProductGallery from '@/components/product/ProductGallery';
 import { ProductActions } from '@/components/product/CartButtons';
 import { CheckIcon, ChevronDown, EyeIcon, ReturnIcon, TruckIcon } from '@/components/icons';
 import PaymentLogos from '@/components/PaymentLogos';
+import Stars from '@/components/product/Stars';
+import { productReviews, reviewerName, reviewStars } from '@/lib/reviews';
 
 type Props = { params: Promise<{ alias: string }> };
 
@@ -38,6 +40,8 @@ export default async function ProductPage({ params }: Props) {
   const off = discountPercent(p);
   const freeShip = s.free_shipping_over > 0 && price >= s.free_shipping_over;
   const related = (await relatedProducts(p));
+  const reviews = (await productReviews(p.id));
+  const stars = reviewStars(reviews);
   const base = siteUrl();
   const crumbs = [
     { name: p.cat_name, href: `/main-category/${p.cat_alias}` },
@@ -58,6 +62,15 @@ export default async function ProductPage({ params }: Props) {
           '@type': 'Offer', url: `${base}/product/${p.alias}`, priceCurrency: 'PKR', price,
           availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition',
         },
+        // Only real approved reviews, so Google never sees a rating the page does not show.
+        ...(stars && {
+          aggregateRating: { '@type': 'AggregateRating', ratingValue: stars.avg, reviewCount: stars.n, bestRating: 5, worstRating: 1 },
+          review: reviews.slice(0, 10).map((r) => ({
+            '@type': 'Review', author: { '@type': 'Person', name: reviewerName(r.name) },
+            datePublished: r.created_at.slice(0, 10), reviewBody: r.body || undefined,
+            reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+          })),
+        }),
       }} />
       <JsonLd data={breadcrumbJsonLd(base, crumbs.slice(0, 2))} />
       <nav aria-label={t('Breadcrumb')} className="border-b border-line bg-paper">
@@ -82,6 +95,11 @@ export default async function ProductPage({ params }: Props) {
           <Link href={`/product-category/${p.sub_alias}`} className="eyebrow hover:text-ink">{p.sub_name}</Link>
           <h1 className="font-display mt-3 text-[36px] leading-[1.1] text-ink sm:text-[46px]">{`${p.title} ${p.code ?? ''}`.trim()}</h1>
           {p.code && <p className="mt-3 text-[13px] uppercase tracking-[0.2em] text-muted">{t('Code')} · <span className="text-ink-2">{p.code}</span></p>}
+          {stars && (
+            <a href="#reviews" className="mt-3 inline-flex items-center gap-2 text-[14px] text-ink-2 hover:text-gold-dark">
+              <Stars value={stars.avg} /> {stars.avg} · {stars.n} {t(stars.n === 1 ? 'review' : 'reviews')}
+            </a>
+          )}
 
           <div className="mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-line py-5">
             <span className="font-display text-[34px] leading-none text-ink">Rs {price.toLocaleString()}</span>
@@ -126,6 +144,28 @@ export default async function ProductPage({ params }: Props) {
           <div className="border-t border-line pt-6"><PaymentLogos /></div>
         </div>
       </div>
+
+      {reviews.length > 0 && stars && (
+        <section id="reviews" className="container-kk mb-16 scroll-mt-32">
+          <SectionBar title="Customer Reviews" />
+          <p className="-mt-4 mb-6 flex items-center gap-3 text-[15px] text-ink-2">
+            <Stars value={stars.avg} className="h-5 w-5" /> {stars.avg} {t('out of 5')} · {stars.n} {t(stars.n === 1 ? 'review' : 'reviews')}
+          </p>
+          <div className="grid gap-4 md:grid-cols-2">
+            {reviews.map((r) => (
+              <article key={r.id} className="rounded-2xl border border-line bg-white p-5">
+                <div className="flex items-center gap-3">
+                  <Stars value={r.rating} />
+                  <p className="text-[14px] font-semibold text-ink">{reviewerName(r.name)}</p>
+                  <span className="ml-auto text-[12px] text-muted">{r.created_at.slice(0, 10)}</span>
+                </div>
+                {r.body && <p className="mt-3 text-[15px] leading-[1.7] text-body">{r.body}</p>}
+                <p className="mt-3 text-[12px] uppercase tracking-[0.14em] text-muted">{t('Verified purchase')}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {related.length > 0 && (
         <section className="container-kk mb-20 mt-6">
