@@ -1,5 +1,5 @@
 'use server';
-// Admin chat assistant. Tries Groq, then Gemini, then OpenRouter, so one provider hitting its limit does not stop it.
+// Admin chat assistant. Tries Gemini, then Groq, then OpenRouter, so one provider hitting its limit does not stop it.
 import { isAdmin } from '@/lib/auth';
 import { hit } from '@/lib/rateLimit';
 import { prepareWrite, runReadTool, runWrite, SYSTEM_PROMPT, TOOLS, WRITE_TOOLS, type PendingAction } from '@/lib/assistant';
@@ -11,11 +11,13 @@ type ApiMsg = { role: string; content: string | null; tool_calls?: ToolCall[]; t
 type Provider = { name: string; url: string; key: string; model: string; extra?: Record<string, string> };
 
 // All three speak the OpenAI chat format. Order = preference; a provider that hits its limit rests for a minute and the next one answers.
+// Gemini leads because Groq's free tier allows 8k tokens a minute, and one answer with tool calls costs ~3k each round.
+// The flash-lite model is the one that answers under free-tier load; the bigger flash models return 503 "high demand".
 function providers(): Provider[] {
   const env = process.env;
   const all: (Provider | false | '' | undefined)[] = [
+    env.GEMINI_API_KEY && { name: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: env.GEMINI_API_KEY, model: env.GEMINI_CHAT_MODEL || 'gemini-flash-lite-latest' },
     env.GROQ_API_KEY && { name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: env.GROQ_API_KEY, model: env.GROQ_CHAT_MODEL || env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b' },
-    env.GEMINI_API_KEY && { name: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: env.GEMINI_API_KEY, model: env.GEMINI_CHAT_MODEL || 'gemini-flash-latest' },
     env.OPENROUTER_API_KEY && { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: env.OPENROUTER_API_KEY, model: env.OPENROUTER_CHAT_MODEL || 'google/gemma-4-31b-it:free', extra: { 'X-Title': 'Khaddar Virsa admin' } },
   ];
   return all.filter((p): p is Provider => !!p);
@@ -25,7 +27,7 @@ const resting = new Map<string, number>(); // provider name -> time it can be tr
 /** One chat completion, trying each provider in turn until one answers. */
 async function complete(messages: ApiMsg[]): Promise<{ ok: true; msg: ApiMsg } | { ok: false; error: string }> {
   const list = providers();
-  if (!list.length) return { ok: false, error: 'Add GROQ_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY to the server environment to enable the assistant.' };
+  if (!list.length) return { ok: false, error: 'Add GEMINI_API_KEY, GROQ_API_KEY or OPENROUTER_API_KEY to the server environment to enable the assistant.' };
   const ready = list.filter((p) => (resting.get(p.name) ?? 0) < Date.now());
   let limited = false;
   for (const p of ready.length ? ready : list) {
@@ -41,7 +43,7 @@ async function complete(messages: ApiMsg[]): Promise<{ ok: true; msg: ApiMsg } |
         console.error('assistant:', p.name, 'empty reply');
       } else {
         console.error('assistant:', p.name, r.status, (await r.text()).slice(0, 300));
-        if (r.status === 429) limited = true;
+        if (r.status === 429 || r.status === 503) limited = true; // 429 = out of quota, 503 = model overloaded
       }
     } catch (e) {
       console.error('assistant:', p.name, e instanceof Error ? e.message : e);
