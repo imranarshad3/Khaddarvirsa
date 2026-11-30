@@ -5,7 +5,7 @@ import { hasPermissionRule } from '@/lib/rbac';
 // Route handlers sit outside the panel layout, so this checks the admin session itself.
 const QUERIES: Record<string, { sql: string; perm: string }> = {
   orders: {
-    sql: `SELECT o.number, o.created_at, o.status, o.name, o.phone, o.email, o.city, o.address, o.payment_method,
+    sql: `SELECT o.number, o.created_at, o.status, o.name, o.phone, o.email, o.city, o.address, o.payment_method, o.payment_ref,
       o.subtotal, o.discount, o.discount_code, o.shipping, o.total,
       (SELECT GROUP_CONCAT(i.qty || ' x ' || i.title || COALESCE(' (' || i.code || ')', ''), '; ') FROM order_items i WHERE i.order_id = o.id) items,
       o.courier, o.tracking, o.remarks, o.admin_note FROM orders o ORDER BY o.id DESC`,

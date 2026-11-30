@@ -68,6 +68,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
               <dt className="text-muted">Address</dt><dd className="whitespace-pre-line">{o.address}</dd>
               <dt className="text-muted">Remarks</dt><dd className="whitespace-pre-line">{o.remarks || '—'}</dd>
               <dt className="text-muted">Payment</dt><dd>{PAYMENT_METHODS[o.payment_method] ?? o.payment_method}</dd>
+              {o.payment_ref && <><dt className="text-muted">Transaction ID</dt><dd className="select-all break-all font-semibold">{o.payment_ref}</dd></>}
               <dt className="text-muted">Placed</dt><dd>{o.created_at} UTC</dd>
               {(o.courier || o.tracking) && <><dt className="text-muted">Courier</dt><dd>{[o.courier, o.tracking].filter(Boolean).join(' · ')}</dd></>}
             </dl>

@@ -11,7 +11,7 @@ export const ORDER_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', '
 
 export type OrderInput = {
   name: string; phone: string; email?: string; city: string; address: string; remarks?: string;
-  payment_method: string; discount_code?: string; items: { id: number; qty: number }[];
+  payment_method: string; payment_ref?: string; discount_code?: string; items: { id: number; qty: number }[];
 };
 
 export class OrderError extends Error {}
@@ -43,6 +43,10 @@ export async function placeOrder(input: OrderInput) {
   if (!city) throw new OrderError('Please enter your city.');
   if (!address || address.length < 5) throw new OrderError('Please enter your full address.');
   if (!(input.payment_method in PAYMENT_METHODS)) throw new OrderError('Please choose a payment method.');
+  // Prepaid orders are only accepted after the customer has paid, so the receipt's transaction ID is required.
+  const paymentRef = input.payment_ref?.trim().slice(0, 40) || null;
+  if (input.payment_method !== 'cod' && !/^[A-Za-z0-9][A-Za-z0-9\-/ ]{3,39}$/.test(paymentRef ?? ''))
+    throw new OrderError('Please pay first, then enter the Transaction ID from your payment receipt (at least 4 characters).');
 
   const qtyById = new Map<number, number>();
   for (const it of input.items ?? []) {
@@ -57,8 +61,8 @@ export async function placeOrder(input: OrderInput) {
   // One transaction: prices and stock are read and written together, so two buyers cannot take the last piece twice.
   return tx(async (d) => {
     const getProduct = d.prepare('SELECT * FROM products WHERE id = ? AND hidden = 0');
-    const insOrder = d.prepare(`INSERT INTO orders (number,name,phone,email,city,address,remarks,payment_method,subtotal,discount,discount_code,shipping,total)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const insOrder = d.prepare(`INSERT INTO orders (number,name,phone,email,city,address,remarks,payment_method,payment_ref,subtotal,discount,discount_code,shipping,total)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const insItem = d.prepare('INSERT INTO order_items (order_id,product_id,title,code,img,unit_price,qty) VALUES (?,?,?,?,?,?,?)');
     const takeStock = d.prepare(`UPDATE products SET stock = stock - ?, in_stock = CASE WHEN stock - ? <= 0 THEN 0 ELSE in_stock END,
       updated_at = datetime('now') WHERE id = ? AND stock IS NOT NULL`);
@@ -75,7 +79,7 @@ export async function placeOrder(input: OrderInput) {
     if (input.discount_code?.trim() && !discount) throw new OrderError('That discount code is not valid.');
     const t = totals(subtotal, { charges: s.shipping_charges, freeOver: s.free_shipping_over }, discount);
     const number = 'KK' + crypto.randomBytes(5).toString('hex').toUpperCase();
-    const { lastInsertRowid } = (await insOrder.run(number, name, phone, email, city, address, remarks, input.payment_method,
+    const { lastInsertRowid } = (await insOrder.run(number, name, phone, email, city, address, remarks, input.payment_method, paymentRef,
       t.subtotal, t.discount, t.discount ? discount!.code : null, t.shipping, t.total));
     for (const l of lines) {
       await insItem.run(lastInsertRowid, l.p.id, l.p.title, l.p.code, imageUrl(l.p.img, 'product', '100x100_cover'), l.price, l.qty);
@@ -88,7 +92,7 @@ export async function placeOrder(input: OrderInput) {
 
 export type Order = {
   id: number; number: string; name: string; phone: string; email: string | null; city: string; address: string; remarks: string | null;
-  payment_method: PaymentMethod; subtotal: number; discount: number; discount_code: string | null; shipping: number; total: number;
+  payment_method: PaymentMethod; payment_ref: string | null; subtotal: number; discount: number; discount_code: string | null; shipping: number; total: number;
   status: string; admin_note: string | null; courier: string | null; tracking: string | null; created_at: string;
 };
 export type OrderItem = { id: number; product_id: number | null; title: string; code: string | null; img: string | null; unit_price: number; qty: number };

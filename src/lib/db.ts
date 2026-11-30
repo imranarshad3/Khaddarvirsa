@@ -36,7 +36,7 @@ CREATE INDEX IF NOT EXISTS products_sub ON products(sub_category_id);
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY, number TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT, city TEXT NOT NULL, address TEXT NOT NULL, remarks TEXT,
-  payment_method TEXT NOT NULL, subtotal INTEGER NOT NULL, discount INTEGER NOT NULL DEFAULT 0,
+  payment_method TEXT NOT NULL, payment_ref TEXT, subtotal INTEGER NOT NULL, discount INTEGER NOT NULL DEFAULT 0,
   discount_code TEXT, shipping INTEGER NOT NULL, total INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending', admin_note TEXT, courier TEXT, tracking TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -149,7 +149,7 @@ async function open() {
   const c = createClient({ url: DB_URL, authToken: process.env.TURSO_AUTH_TOKEN });
   await c.executeMultiple(SCHEMA);
   // Databases created before these columns existed get them once.
-  for (const [table, col, type] of [['products', 'premium', 'INTEGER NOT NULL DEFAULT 0'], ['orders', 'courier', 'TEXT'], ['orders', 'tracking', 'TEXT']]) {
+  for (const [table, col, type] of [['products', 'premium', 'INTEGER NOT NULL DEFAULT 0'], ['orders', 'courier', 'TEXT'], ['orders', 'tracking', 'TEXT'], ['orders', 'payment_ref', 'TEXT']]) {
     if (!(await c.execute(`PRAGMA table_info(${table})`)).rows.some((r) => r.name === col))
       await c.execute(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
   }

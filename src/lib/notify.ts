@@ -56,6 +56,7 @@ export function orderAlertText(o: FullOrder, admin: string) {
     `${o.city} — ${o.address}`,
     ...o.items.map((it) => `• ${it.title}${it.code ? ` (${it.code})` : ''} × ${it.qty} = ${rs(it.unit_price * it.qty)}`),
     `Total: ${rs(o.total)} (${o.payment_method})`,
+    o.payment_ref ? `Transaction ID: ${o.payment_ref}` : '',
     o.remarks ? `Note: ${o.remarks}` : '',
     admin,
   ].filter(Boolean).join('\n');
@@ -94,6 +95,7 @@ export function orderAlertHtml(o: FullOrder, storeName: string) {
       ${row('Address', `${esc(o.address)}, ${esc(o.city)}`)}
       ${row('Order date', esc(o.created_at.slice(0, 16)))}
       ${row('Payment', esc(PAYMENT_METHODS[o.payment_method] ?? o.payment_method))}
+      ${o.payment_ref ? row('Transaction ID', esc(o.payment_ref)) : ''}
       ${row('Status', esc(o.status))}
       ${o.remarks ? row('Note', esc(o.remarks)) : ''}
     </table>
@@ -121,6 +123,7 @@ export function customerConfirmationEmail(o: FullOrder, storeName: string) {
     '',
     `Order Number: ${o.number}`,
     `Payment Method: ${paymentText}`,
+    ...(o.payment_ref ? [`Transaction ID: ${o.payment_ref} (we will verify it before dispatch)`] : []),
     `Total Amount: ${rs(o.total)}`,
     '',
     `Delivery Address:`,

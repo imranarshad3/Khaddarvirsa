@@ -106,7 +106,7 @@ export default function CheckoutForm({ bank, bankNote, easypaisa, buyNow }: { ba
     const res = await submitOrder({
       name: String(f.get('name')), phone: String(f.get('phone')), email: String(f.get('email') || ''),
       city: String(f.get('city')), address: String(f.get('address')), remarks: String(f.get('remarks') || ''),
-      payment_method: payment, discount_code: appliedCode, items: items.map((i) => ({ id: i.id, qty: i.qty })),
+      payment_method: payment, payment_ref: String(f.get('payment_ref') || ''), discount_code: appliedCode, items: items.map((i) => ({ id: i.id, qty: i.qty })),
     }).catch(() => ({ ok: false as const, error: t('Network error. Please check your connection and try again.') }));
     if (res.ok) {
       if (direct) sessionStorage.removeItem(BUY_NOW_KEY); else cart.clear();
@@ -167,6 +167,17 @@ export default function CheckoutForm({ bank, bankNote, easypaisa, buyNow }: { ba
             <div className="space-y-3 rounded-xl border border-dashed border-gold/50 bg-soft p-4 text-[15px] leading-6">
               <p><strong className="text-ink">{t('Easypaisa')}</strong><br />{t('Title')}: {easypaisa.title}<br />{t('Account')}: <span className="select-all">{easypaisa.number}</span></p>
               {bankNote && <p className="text-sale">{bankNote}</p>}
+            </div>
+          )}
+          {payment !== 'cod' && (
+            <div className="rounded-xl border border-gold/50 bg-white p-4">
+              <p className="mb-3 text-[15px] leading-6 text-body">
+                <strong className="text-ink">{t('Step 1')}:</strong> {t('Send')} <strong className="text-ink">{quote ? rs(quote.total) : ''}</strong> {t('to the account above.')}<br />
+                <strong className="text-ink">{t('Step 2')}:</strong> {t('Enter the Transaction ID (TID) from your payment receipt, then confirm the order.')}
+              </p>
+              <label className={lbl} htmlFor="payment_ref">{t('Transaction ID')} *</label>
+              <input id="payment_ref" name="payment_ref" required minLength={4} maxLength={40} autoComplete="off" placeholder={t('e.g. 1234567890')} className={input} />
+              <p className="mt-1 text-[11px] text-muted">{t('We verify every payment before dispatch.')}</p>
             </div>
           )}
         </Section>
