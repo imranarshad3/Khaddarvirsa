@@ -2,7 +2,7 @@ import { getT } from '@/lib/lang';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { bundleItems, imageUrl, productByAlias, relatedProducts } from '@/lib/catalog';
+import { bundleItems, descriptionParts, imageUrl, productByAlias, relatedProducts } from '@/lib/catalog';
 import { getSettings, siteUrl } from '@/lib/settings';
 import { discountPercent, unitPrice } from '@/lib/pricing';
 import { SectionBar, JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
@@ -51,10 +51,7 @@ export default async function ProductPage({ params }: Props) {
     { name: p.sub_name, href: `/product-category/${p.sub_alias}` },
     { name: `${p.title} ${p.code ?? ''}`.trim() },
   ];
-  // Description: first block is prose, lines starting with a bullet become a list.
-  const lines = p.description.split('\n').map((l) => l.trim()).filter(Boolean);
-  const prose = lines.filter((l) => !/^[•\-*]/.test(l));
-  const bullets = lines.filter((l) => /^[•\-*]/.test(l)).map((l) => l.replace(/^[•\-*]\s*/, ''));
+  const { prose, specs, bullets } = descriptionParts(p.description);
 
   return (
     <>
@@ -144,6 +141,16 @@ export default async function ProductPage({ params }: Props) {
             </summary>
             <div className="pb-6">
               {prose.map((l, i) => <p key={i} className="mb-3 text-[16px] leading-[1.8] text-body">{l}</p>)}
+              {specs.length > 0 && (
+                <dl className="mt-4 overflow-hidden rounded-xl border border-line text-[15px]">
+                  {specs.map(([k, v], i) => (
+                    <div key={i} className="grid grid-cols-[minmax(104px,36%)_1fr] border-b border-line last:border-0 odd:bg-soft/60">
+                      <dt className="px-4 py-2.5 font-medium text-ink">{k}</dt>
+                      <dd className="px-4 py-2.5 text-ink-2">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               {bullets.length > 0 && (
                 <ul className="mt-4 grid gap-2">
                   {bullets.map((b, i) => <li key={i} className="flex gap-3 text-[15px] text-ink-2"><span aria-hidden className="mt-[11px] h-px w-4 shrink-0 bg-gold" />{b}</li>)}

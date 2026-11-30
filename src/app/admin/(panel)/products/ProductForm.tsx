@@ -34,7 +34,7 @@ export default async function ProductForm({ p }: { p?: Product }) {
                 <Field label="Article code" name="code" defaultValue={p?.code ?? ''} placeholder="e.g. KL-333" />
               </div>
               <Area label="Description" name="description" rows={7} defaultValue={p?.description}
-                hint="One point per line. Lines like “Fabric: Khaddar” show as a details table on the product page." />
+                hint="One point per line. Lines like “Fabric: Khaddar” or “Fabric length: 2.5 meters” show as a details table; lines starting with • or - show as a list." />
             </div>
           </Card>
           <AiAssistant enabled={Boolean(process.env.GROQ_API_KEY)} />

@@ -100,6 +100,23 @@ export async function bundleItems(bundleId: number) {
     WHERE b.bundle_id = ? AND p.hidden = 0 ORDER BY ${AVAILABLE_FIRST}`).all(bundleId)) as ProductRow[];
 }
 
+/**
+ * Splits a product description into the three things the page shows: "Fabric: Khaddar" lines become the
+ * details table (that is where the meterage goes), lines starting with a bullet become a list, the rest
+ * is prose. The key is kept short so an ordinary sentence with a colon in it stays prose.
+ */
+const SPEC = /^([^:]{2,28}):[ \t]*(\S.*)$/;
+export function descriptionParts(description: string) {
+  const lines = description.split('\n').map((l) => l.trim()).filter(Boolean);
+  const bullet = (l: string) => /^[\u2022\-*]/.test(l);
+  const rest = lines.filter((l) => !bullet(l));
+  return {
+    prose: rest.filter((l) => !SPEC.test(l)),
+    specs: rest.map((l) => l.match(SPEC)).filter((m): m is RegExpMatchArray => Boolean(m)).map((m) => [m[1].trim(), m[2].trim()] as [string, string]),
+    bullets: lines.filter(bullet).map((l) => l.replace(/^[\u2022\-*]\s*/, '')),
+  };
+}
+
 /** The pieces an admin picked for a bundle: real ids only, no duplicates, never the bundle itself. */
 export function bundleChoice(raw: unknown[], selfId: number | null) {
   return [...new Set(raw.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n !== selfId))].slice(0, 12);
