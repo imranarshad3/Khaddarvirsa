@@ -26,7 +26,7 @@ export function normalizePhone(raw: string) {
 export async function findDiscount(code: string | undefined | null, d: Db = db()): Promise<Discount | null> {
   if (!code?.trim()) return null;
   const row = (await d.prepare(`SELECT code, type, value, min_subtotal FROM discounts
-    WHERE code = ? AND active = 1 AND (expires_at IS NULL OR expires_at = '' OR expires_at >= date('now'))`).get(code.trim())) as Discount | undefined;
+    WHERE code = ? AND active = 1 AND (expires_at IS NULL OR expires_at = '' OR expires_at >= date('now', '+5 hours'))`).get(code.trim())) as Discount | undefined;
   return row ?? null;
 }
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
+import { requirePermission } from '@/lib/auth';
 import { saleProducts } from '@/lib/catalog';
 import { saveSalePage } from '../../actions';
 import { Area, Card, Check, Field, H1, Notice, Save, type SP } from '../ui';
@@ -10,6 +11,7 @@ export const metadata = { title: 'Sale page' };
 const toLocal = (iso: string) => (iso ? new Date(new Date(iso).getTime() + 5 * 3600e3).toISOString().slice(0, 16) : '');
 
 export default async function SalePage({ searchParams }: { searchParams: SP }) {
+  await requirePermission('settings.view');
   const s = await getSettings();
   const count = (await saleProducts()).length;
   const ended = s.sale_ends_at && new Date(s.sale_ends_at).getTime() < Date.now();

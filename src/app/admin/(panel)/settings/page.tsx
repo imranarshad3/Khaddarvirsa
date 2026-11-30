@@ -1,10 +1,12 @@
 import { getSettings } from '@/lib/settings';
+import { requirePermission } from '@/lib/auth';
 import { saveStoreSettings } from '../../actions';
 import { Area, Card, Field, H1, Notice, Save, type SP } from '../ui';
 
 export const metadata = { title: 'Settings & SEO' };
 
 export default async function SettingsPage({ searchParams }: { searchParams: SP }) {
+  await requirePermission('settings.view');
   const s = (await getSettings());
   return (
     <>

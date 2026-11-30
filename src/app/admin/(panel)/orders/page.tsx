@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { ORDER_STATUSES, type Order } from '@/lib/orders';
+import { requirePermission } from '@/lib/auth';
 import { Card, H1, OrderTable, type SP } from '../ui';
 
 export const metadata = { title: 'Orders' };
 
 export default async function Orders({ searchParams }: { searchParams: SP }) {
+  await requirePermission('orders.view');
   const { status = '', q = '' } = await searchParams;
   const where: string[] = [];
   const args: string[] = [];

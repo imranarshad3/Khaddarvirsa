@@ -3,12 +3,14 @@ import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import type { Product } from '@/lib/catalog';
 import ProductForm from '../ProductForm';
+import { requirePermission } from '@/lib/auth';
 import { duplicateProduct } from '../../../actions';
 import { Back, BTN, H1, Notice, type SP } from '../../ui';
 
 export const metadata = { title: 'Edit product' };
 
 export default async function EditProduct({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
+  await requirePermission('products.view');
   const p = (await db().prepare('SELECT * FROM products WHERE id = ?').get(Number((await params).id))) as Product | undefined;
   if (!p) notFound();
   return (

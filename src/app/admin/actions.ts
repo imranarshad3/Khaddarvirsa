@@ -2,12 +2,24 @@
 // Every action re-checks the admin session on the server: the panel layout check alone does not protect actions.
 import { redirect } from 'next/navigation';
 import { db, tx } from '@/lib/db';
-import { endSession, requireAdmin } from '@/lib/auth';
+import { endSession, requirePermission, startMemberSession } from '@/lib/auth';
 import { saveImage } from '@/lib/uploads';
 import { getSettings, saveSettings, type Settings } from '@/lib/settings';
 import { applyOrderUpdate } from '@/lib/orders';
 import { parseCsv } from '@/lib/csv';
 import { slugify } from '@/lib/slug';
+import { clientIp } from '@/lib/rateLimit';
+import {
+  createInvitation,
+  resendInvitation,
+  revokeInvitation,
+  updateMemberRole,
+  setMemberStatus,
+  deleteMember,
+  acceptInvitation,
+  authenticateTeamMember,
+} from '@/lib/team';
+import type { Role } from '@/lib/rbac';
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const optStr = (f: FormData, k: string) => str(f, k) || null;
@@ -28,8 +40,8 @@ export async function logout() {
 
 /* ---------------- products ---------------- */
 export async function saveProduct(form: FormData) {
-  await requireAdmin();
   const id = int(form, 'id');
+  await requirePermission(id ? 'products.edit' : 'products.create');
   const back = id ? `/admin/products/${id}` : '/admin/products/new';
   const title = str(form, 'title');
   const code = optStr(form, 'code');
@@ -68,14 +80,14 @@ export async function saveProduct(form: FormData) {
 }
 
 export async function deleteProduct(form: FormData) {
-  await requireAdmin();
+  await requirePermission('products.delete');
   await db().prepare('DELETE FROM products WHERE id = ?').run(int(form, 'id'));
   redirect('/admin/products?saved=1');
 }
 
 /** Bulk price / stock edits from the product list. */
 export async function quickUpdateProducts(form: FormData) {
-  await requireAdmin();
+  await requirePermission('products.edit');
   const ids = form.getAll('ids').map(Number).filter(Number.isInteger);
   const errors: string[] = [];
   await tx(async (d) => {
@@ -94,7 +106,7 @@ export async function quickUpdateProducts(form: FormData) {
 const CSV_COLS = ['id', 'price', 'sale_price', 'stock', 'in_stock', 'hidden', 'on_sale'];
 /** Uploads the products CSV (from Download CSV) back: updates price, sale, stock and flags of existing products. All rows or none. */
 export async function importProducts(form: FormData) {
-  await requireAdmin();
+  await requirePermission('products.edit');
   const back = '/admin/products';
   const file = form.get('file');
   if (!(file instanceof File) || !file.size) fail(back, 'Choose a CSV file first.');
@@ -102,8 +114,15 @@ export async function importProducts(form: FormData) {
   const rows = parseCsv(await file.text());
   const missing = CSV_COLS.filter((c) => rows[0] && !(c in rows[0]));
   if (!rows.length || missing.length) fail(back, `The file needs these columns: ${CSV_COLS.join(', ')}. Download the CSV from this page, edit it, and upload it back.`);
-  const whole = (v: string) => (v === '' ? null : /^\d+$/.test(v) ? Number(v) : NaN);
-  const flag = (v: string) => (/^(1|yes|y|true)$/i.test(v) ? 1 : /^(0|no|n|false|)$/i.test(v) ? 0 : NaN);
+  const whole = (v: string) => {
+    if (v === '' || v == null) return null;
+    const clean = String(v).replace(/,/g, '').replace(/^(rs\.?|pkr)\s*/i, '').trim();
+    return /^\d+$/.test(clean) ? Number(clean) : NaN;
+  };
+  const flag = (v: string) => {
+    const clean = String(v ?? '').trim();
+    return /^(1|yes|y|true)$/i.test(clean) ? 1 : /^(0|no|n|false|)$/i.test(clean) ? 0 : NaN;
+  };
   const errors: string[] = [];
   const updates = rows.map((r, i) => {
     const [id, price, sale, stock] = [whole(r.id), whole(r.price), whole(r.sale_price), whole(r.stock)];
@@ -131,11 +150,15 @@ const BULK: Record<string, string> = {
 
 /** One action on every ticked product in the list: hide/show, stock, sale, premium, delete. */
 export async function bulkProducts(form: FormData) {
-  await requireAdmin();
+  const op = str(form, 'bulk');
+  if (op === 'delete') {
+    await requirePermission('products.delete');
+  } else {
+    await requirePermission('products.edit');
+  }
   const raw = str(form, 'back');
   const back = raw.startsWith('/admin/') ? raw : '/admin/products';
   const ids = [...new Set(form.getAll('sel').map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const op = str(form, 'bulk');
   if (!ids.length) fail(back, 'Tick at least one product first.');
   if (!op) fail(back, 'Choose what to do with the selected products.');
   const marks = ids.map(() => '?').join(',');
@@ -153,7 +176,7 @@ export async function bulkProducts(form: FormData) {
 
 /* ---------------- categories & collections ---------------- */
 export async function saveCategory(form: FormData) {
-  await requireAdmin();
+  await requirePermission('categories.manage');
   const id = int(form, 'id');
   const name = str(form, 'name');
   const alias = slugify(str(form, 'alias') || name);
@@ -169,8 +192,18 @@ export async function saveCategory(form: FormData) {
   redirect('/admin/categories?saved=1');
 }
 
+export async function deleteCategory(form: FormData) {
+  await requirePermission('categories.manage');
+  const id = int(form, 'id');
+  if (!id) fail('/admin/categories', 'Category ID is required.');
+  const subs = ((await db().prepare('SELECT COUNT(*) n FROM sub_categories WHERE category_id = ?').get(id)) as { n: number }).n;
+  if (subs) fail('/admin/categories', `Move or delete its ${subs} collection${subs === 1 ? '' : 's'} first.`);
+  await db().prepare('DELETE FROM categories WHERE id = ?').run(id);
+  redirect('/admin/categories?saved=1');
+}
+
 export async function saveSubCategory(form: FormData) {
-  await requireAdmin();
+  await requirePermission('categories.manage');
   const id = int(form, 'id');
   const back = id ? `/admin/categories/${id}` : '/admin/categories/new';
   const name = str(form, 'name');
@@ -195,7 +228,7 @@ export async function saveSubCategory(form: FormData) {
 }
 
 export async function deleteSubCategory(form: FormData) {
-  await requireAdmin();
+  await requirePermission('categories.manage');
   const id = int(form, 'id');
   const n = ((await db().prepare('SELECT COUNT(*) n FROM products WHERE sub_category_id = ?').get(id)) as { n: number }).n;
   if (n) fail(`/admin/categories/${id}`, `Move or delete its ${n} products first.`);
@@ -205,7 +238,7 @@ export async function deleteSubCategory(form: FormData) {
 
 /* ---------------- orders ---------------- */
 export async function updateOrder(form: FormData) {
-  await requireAdmin();
+  await requirePermission('orders.edit');
   const id = int(form, 'id') ?? 0;
   const err = await applyOrderUpdate(id, { status: str(form, 'status'), admin_note: optStr(form, 'admin_note'), courier: optStr(form, 'courier'), tracking: optStr(form, 'tracking') });
   if (err) fail(err === 'Order not found.' ? '/admin/orders' : `/admin/orders/${id}`, err);
@@ -214,7 +247,7 @@ export async function updateOrder(form: FormData) {
 
 /* ---------------- discounts ---------------- */
 export async function saveDiscount(form: FormData) {
-  await requireAdmin();
+  await requirePermission('discounts.manage');
   const id = int(form, 'id');
   const code = str(form, 'code').toUpperCase();
   const type = str(form, 'type');
@@ -234,14 +267,14 @@ export async function saveDiscount(form: FormData) {
 }
 
 export async function deleteDiscount(form: FormData) {
-  await requireAdmin();
+  await requirePermission('discounts.manage');
   await db().prepare('DELETE FROM discounts WHERE id = ?').run(int(form, 'id'));
   redirect('/admin/discounts?saved=1');
 }
 
 /* ---------------- settings, homepage, pages ---------------- */
 export async function saveStoreSettings(form: FormData) {
-  await requireAdmin();
+  await requirePermission('settings.manage');
   const patch: Partial<Settings> = {
     store_name: str(form, 'store_name') || 'Khaddar Virsa',
     top_bar_text: lines(form, 'top_bar_text'),
@@ -260,7 +293,7 @@ export async function saveStoreSettings(form: FormData) {
 }
 
 export async function saveSalePage(form: FormData) {
-  await requireAdmin();
+  await requirePermission('settings.manage');
   const color = str(form, 'sale_color');
   const ends = str(form, 'sale_ends_at'); // datetime-local, entered in Pakistan time
   let banner = form.get('remove_banner') ? '' : str(form, 'sale_banner');
@@ -278,7 +311,7 @@ export async function saveSalePage(form: FormData) {
 }
 
 export async function saveHomepage(form: FormData) {
-  await requireAdmin();
+  await requirePermission('settings.manage');
   const sliders = pipes(form, 'sliders').filter((p) => p[0]).map(([img, link = '']) => ({ img, link }));
   let added: string | null;
   try { added = await saveImage(form.get('new_slide')); } catch (e) { fail('/admin/homepage', (e as Error).message); }
@@ -288,7 +321,7 @@ export async function saveHomepage(form: FormData) {
 }
 
 export async function savePage(form: FormData) {
-  await requireAdmin();
+  await requirePermission('pages.manage');
   const slug = slugify(str(form, 'slug'));
   const title = str(form, 'title');
   if (!slug || !title) fail('/admin/pages', 'Page slug and title are required.');
@@ -303,7 +336,7 @@ export async function savePage(form: FormData) {
 }
 
 export async function deletePage(form: FormData) {
-  await requireAdmin();
+  await requirePermission('pages.manage');
   const slug = str(form, 'slug');
   await db().prepare('DELETE FROM pages WHERE slug = ?').run(slug);
   await saveSettings({ menu_pages: (await getSettings()).menu_pages.filter((x) => x !== slug) });
@@ -311,18 +344,17 @@ export async function deletePage(form: FormData) {
 }
 
 export async function deleteSubscriber(form: FormData) {
-  await requireAdmin();
+  await requirePermission('settings.manage');
   await db().prepare('DELETE FROM subscribers WHERE id = ?').run(int(form, 'id'));
   redirect('/admin/subscribers?saved=1');
 }
 
 /** Copies a product as a hidden draft, so a similar article can be listed without retyping. */
-// Row buttons inside the list form: React rewrites a formAction button's name, so the id travels as a bound arg.
 export async function deleteProductRow(id: number) { const f = new FormData(); f.set('id', String(id)); return deleteProduct(f); }
 export async function duplicateProductRow(id: number) { const f = new FormData(); f.set('id', String(id)); return duplicateProduct(f); }
 
 export async function duplicateProduct(form: FormData) {
-  await requireAdmin();
+  await requirePermission('products.create');
   const id = int(form, 'id');
   const p = (await db().prepare('SELECT * FROM products WHERE id = ?').get(id)) as Record<string, string | number | null> | undefined;
   if (!p) fail('/admin/products', 'Product not found.');
@@ -334,3 +366,163 @@ export async function duplicateProduct(form: FormData) {
       p.on_sale, p.youtube_link, p.meta_title, p.meta_description)).lastInsertRowid);
   redirect(`/admin/products/${newId}?saved=1`);
 }
+
+/* ---------------- team management ---------------- */
+
+export async function inviteTeamMember(form: FormData) {
+  const actor = await requirePermission('team.invite');
+  const email = str(form, 'email');
+  const role = str(form, 'role') as Role;
+  const permissions = form.getAll('permissions').map(String);
+  const back = '/admin/team';
+
+  if (!email) fail(back, 'Email address is required.');
+  if (!['owner', 'admin', 'manager', 'staff', 'custom'].includes(role)) fail(back, 'Invalid role selected.');
+
+  // Security check: only owners can invite another owner
+  if (role === 'owner' && actor.role !== 'owner') {
+    fail(back, 'Only store owners can invite another owner.');
+  }
+
+  const ip = await clientIp();
+  const res = await createInvitation({
+    email,
+    role,
+    permissions,
+    actorId: actor.id,
+    actorEmail: actor.email,
+    clientIp: ip,
+  });
+
+  if (!res.ok) fail(back, res.error);
+  redirect(`/admin/team?saved=1&token=${res.rawToken}&inviteEmail=${encodeURIComponent(email)}`);
+}
+
+export async function resendInvitationAction(form: FormData) {
+  const actor = await requirePermission('team.invite');
+  const id = int(form, 'id');
+  if (!id) fail('/admin/team', 'Invitation ID required.');
+  const ip = await clientIp();
+  const res = await resendInvitation(id, {
+    actorId: actor.id,
+    actorEmail: actor.email,
+    clientIp: ip,
+  });
+  if (!res.ok) fail('/admin/team', res.error);
+  redirect(`/admin/team?saved=1&token=${res.rawToken}`);
+}
+
+export async function revokeInvitationAction(form: FormData) {
+  const actor = await requirePermission('team.manage');
+  const id = int(form, 'id');
+  if (!id) fail('/admin/team', 'Invitation ID required.');
+  const ip = await clientIp();
+  const res = await revokeInvitation(id, {
+    actorId: actor.id,
+    actorEmail: actor.email,
+    clientIp: ip,
+  });
+  if (!res.ok) fail('/admin/team', res.error);
+  redirect('/admin/team?saved=1');
+}
+
+export async function updateMemberRoleAction(form: FormData) {
+  const actor = await requirePermission('team.manage');
+  const id = int(form, 'id');
+  const role = str(form, 'role') as Role;
+  const permissions = form.getAll('permissions').map(String);
+  const back = '/admin/team';
+
+  if (!id) fail(back, 'Member ID required.');
+  if (!['owner', 'admin', 'manager', 'staff', 'custom'].includes(role)) fail(back, 'Invalid role.');
+
+  // Security check: non-owners cannot promote someone to owner or modify an owner
+  if (role === 'owner' && actor.role !== 'owner') {
+    fail(back, 'Only owners can assign the owner role.');
+  }
+
+  const ip = await clientIp();
+  const res = await updateMemberRole(id, {
+    role,
+    permissions,
+    actorId: actor.id,
+    actorEmail: actor.email,
+    clientIp: ip,
+  });
+
+  if (!res.ok) fail(back, res.error);
+  redirect('/admin/team?saved=1');
+}
+
+export async function toggleMemberStatusAction(form: FormData) {
+  const actor = await requirePermission('team.manage');
+  const id = int(form, 'id');
+  const status = str(form, 'status') as 'active' | 'suspended';
+  const back = '/admin/team';
+
+  if (!id) fail(back, 'Member ID required.');
+  if (status !== 'active' && status !== 'suspended') fail(back, 'Invalid status.');
+
+  const ip = await clientIp();
+  const res = await setMemberStatus(id, status, {
+    actorId: actor.id,
+    actorEmail: actor.email,
+    clientIp: ip,
+  });
+
+  if (!res.ok) fail(back, res.error);
+  redirect('/admin/team?saved=1');
+}
+
+export async function deleteMemberAction(form: FormData) {
+  const actor = await requirePermission('team.manage');
+  const id = int(form, 'id');
+  const back = '/admin/team';
+  if (!id) fail(back, 'Member ID required.');
+
+  const ip = await clientIp();
+  const res = await deleteMember(id, {
+    actorId: actor.id,
+    actorEmail: actor.email,
+    clientIp: ip,
+  });
+
+  if (!res.ok) fail(back, res.error);
+  redirect('/admin/team?saved=1');
+}
+
+export async function acceptInvitationAction(form: FormData) {
+  const token = str(form, 'token');
+  const name = str(form, 'name');
+  const password = str(form, 'password');
+  const confirm = str(form, 'confirm_password');
+  const back = `/admin/invitation/${token}`;
+
+  if (!token) fail('/admin/login', 'Invitation token is missing.');
+  if (!name || name.length < 2) fail(back, 'Please enter your full name.');
+  if (!password || password.length < 8) fail(back, 'Password must be at least 8 characters long.');
+  if (password !== confirm) fail(back, 'Passwords do not match.');
+
+  const ip = await clientIp();
+  const res = await acceptInvitation(token, { name, password, clientIp: ip });
+  if (!res.ok) fail(back, res.error);
+
+  // Automatically start member session upon accepting invitation
+  await startMemberSession(res.member.id);
+  redirect('/admin?welcome=1');
+}
+
+export async function teamMemberLogin(form: FormData) {
+  const email = str(form, 'email');
+  const password = str(form, 'password');
+  const back = '/admin/login?tab=email';
+
+  if (!email || !password) fail(back, 'Email and password are required.');
+
+  const res = await authenticateTeamMember(email, password);
+  if (!res.ok) fail(back, res.error);
+
+  await startMemberSession(res.member.id);
+  redirect('/admin');
+}
+

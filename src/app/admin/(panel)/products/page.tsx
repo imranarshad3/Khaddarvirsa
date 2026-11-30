@@ -4,6 +4,7 @@ import { imageUrl, type Product } from '@/lib/catalog';
 import { bulkProducts, deleteProductRow, duplicateProductRow, importProducts, quickUpdateProducts } from '../../actions';
 import ConfirmButton from '../ConfirmButton';
 import SelectAll from './SelectAll';
+import { requirePermission } from '@/lib/auth';
 import { BTN, BTN_DARK, Card, H1, Notice, Save, type SP } from '../ui';
 
 export const metadata = { title: 'Products' };
@@ -27,6 +28,7 @@ const SORT: Record<string, [label: string, sql: string]> = {
 const ROW_BTN = 'rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:border-gold';
 
 export default async function Products({ searchParams }: { searchParams: SP }) {
+  await requirePermission('products.view');
   const sp = await searchParams;
   const { q = '', sub = '', stock = '', sort = 'new' } = sp;
   const page = Math.max(1, Number(sp.page) || 1);

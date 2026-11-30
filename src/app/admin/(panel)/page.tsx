@@ -3,27 +3,35 @@ import { db } from '@/lib/db';
 import { rs } from '@/lib/pricing';
 import type { Order } from '@/lib/orders';
 import { imageUrl } from '@/lib/catalog';
+import { requirePermission } from '@/lib/auth';
 import { Card, OrderTable } from './ui';
 import { Icon } from './AdminNav';
 
 export const metadata = { title: 'Dashboard' };
 
 export default async function Dashboard() {
+  await requirePermission('dashboard.view');
   const d = db();
   const n = async (sql: string) => ((await d.prepare(sql).get()) as { n: number }).n;
+  const [rev, pendingOrders, totalOrders, totalProducts, outCount, todayOrders, lowCount, recent, low] = await Promise.all([
+    n("SELECT COALESCE(SUM(total),0) n FROM orders WHERE status != 'cancelled'"),
+    n("SELECT COUNT(*) n FROM orders WHERE status = 'pending'"),
+    n('SELECT COUNT(*) n FROM orders'),
+    n('SELECT COUNT(*) n FROM products'),
+    n('SELECT COUNT(*) n FROM products WHERE in_stock = 0'),
+    n("SELECT COUNT(*) n FROM orders WHERE date(created_at) = date('now')"),
+    n('SELECT COUNT(*) n FROM products WHERE stock BETWEEN 1 AND 3 AND hidden = 0'),
+    d.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 10').all() as Promise<Order[]>,
+    d.prepare('SELECT id, title, code, img, stock FROM products WHERE stock BETWEEN 1 AND 3 AND hidden = 0 ORDER BY stock, id DESC LIMIT 8').all() as Promise<{ id: number; title: string; code: string | null; img: string | null; stock: number }[]>,
+  ]);
   const stats = [
-    ['Revenue, not cancelled', rs(await n("SELECT COALESCE(SUM(total),0) n FROM orders WHERE status != 'cancelled'")), '/admin/analytics', 'analytics'],
-    ['Pending orders', await n("SELECT COUNT(*) n FROM orders WHERE status = 'pending'"), '/admin/orders?status=pending', 'orders'],
-    ['Orders (all)', await n('SELECT COUNT(*) n FROM orders'), '/admin/orders', 'orders'],
-    ['Products', await n('SELECT COUNT(*) n FROM products'), '/admin/products', 'products'],
-    ['Out of stock', await n('SELECT COUNT(*) n FROM products WHERE in_stock = 0'), '/admin/products?stock=out', 'products'],
-    ["Today's orders", await n("SELECT COUNT(*) n FROM orders WHERE date(created_at) = date('now')"), '/admin/orders', 'orders'],
+    ['Revenue, not cancelled', rs(rev), '/admin/analytics', 'analytics'],
+    ['Pending orders', pendingOrders, '/admin/orders?status=pending', 'orders'],
+    ['Orders (all)', totalOrders, '/admin/orders', 'orders'],
+    ['Products', totalProducts, '/admin/products', 'products'],
+    ['Out of stock', outCount, '/admin/products?stock=out', 'products'],
+    ["Today's orders", todayOrders, '/admin/orders', 'orders'],
   ] as const;
-  const lowCount = await n('SELECT COUNT(*) n FROM products WHERE stock BETWEEN 1 AND 3 AND hidden = 0');
-  const outCount = Number(stats[4][1]);
-  const recent = (await d.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 10').all()) as Order[];
-  const low = (await d.prepare('SELECT id, title, code, img, stock FROM products WHERE stock BETWEEN 1 AND 3 AND hidden = 0 ORDER BY stock, id DESC LIMIT 8')
-    .all()) as { id: number; title: string; code: string | null; img: string | null; stock: number }[];
   return (
     <>
       <section className="relative mb-6 overflow-hidden rounded-3xl bg-ink px-6 py-8 text-white md:px-10 md:py-10">

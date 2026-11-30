@@ -1,12 +1,15 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { imageUrl, type Category, type SubCategory } from '@/lib/catalog';
-import { saveCategory } from '../../actions';
+import { deleteCategory, saveCategory } from '../../actions';
+import ConfirmButton from '../ConfirmButton';
+import { requirePermission } from '@/lib/auth';
 import { BTN, BTN_DARK, Card, Check, H1, More, Notice, Save, type SP } from '../ui';
 
 export const metadata = { title: 'Categories & collections' };
 
 export default async function Categories({ searchParams }: { searchParams: SP }) {
+  await requirePermission('categories.view');
   const cats = (await db().prepare('SELECT * FROM categories ORDER BY order_no, id').all()) as Category[];
   const subs = (await db().prepare(`SELECT s.*, (SELECT COUNT(*) FROM products p WHERE p.sub_category_id = s.id) n FROM sub_categories s ORDER BY order_no, name`)
     .all()) as (SubCategory & { n: number })[];
@@ -48,7 +51,17 @@ export default async function Categories({ searchParams }: { searchParams: SP })
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-muted">No collections yet. <Link href="/admin/categories/new" className="text-primary">Add one →</Link></p>}
+            ) : (
+              <div className="flex items-center justify-between text-muted">
+                <p>No collections yet. <Link href="/admin/categories/new" className="text-primary">Add one →</Link></p>
+                <form action={deleteCategory}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <ConfirmButton message={`Delete empty category "${c.name}"?`} className="text-[12px] font-semibold text-sale hover:underline">
+                    Delete category
+                  </ConfirmButton>
+                </form>
+              </div>
+            )}
           </Card>
         );
       })}

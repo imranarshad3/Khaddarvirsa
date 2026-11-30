@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { requirePermission } from '@/lib/auth';
 import { deleteSubscriber } from '../../actions';
 import { Card, H1, Notice, type SP } from '../ui';
 import ConfirmButton from '../ConfirmButton';
@@ -6,6 +7,7 @@ import ConfirmButton from '../ConfirmButton';
 export const metadata = { title: 'Subscribers' };
 
 export default async function Subscribers({ searchParams }: { searchParams: SP }) {
+  await requirePermission('subscribers.view');
   const rows = (await db().prepare('SELECT id, email, created_at FROM subscribers ORDER BY id DESC').all()) as { id: number; email: string; created_at: string }[];
   return (
     <>

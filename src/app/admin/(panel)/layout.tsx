@@ -9,7 +9,7 @@ import AssistantChat from './AssistantChat';
 export const metadata: Metadata = { title: { default: 'Admin', template: '%s | Admin' }, robots: { index: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const user = await requireAdmin();
   const s = (await getSettings());
   return (
     <div lang="en" dir="ltr" className="admin min-h-screen bg-[#f7f2ea] print:bg-white text-[14px] text-ink-2 md:flex">
@@ -25,7 +25,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <span className="block text-[10px] uppercase tracking-[0.3em] text-sand/70">Studio</span>
             </span>
           </Link>
-          <AdminNav logout={logout} />
+          <AdminNav logout={logout} user={user} />
         </div>
       </aside>
       <div className="min-w-0 flex-1">

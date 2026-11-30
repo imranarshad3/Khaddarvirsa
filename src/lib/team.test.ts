@@ -1,0 +1,276 @@
+import assert from 'node:assert/strict';
+import { db } from './db';
+import {
+  acceptInvitation,
+  authenticateTeamMember,
+  createInvitation,
+  deleteMember,
+  hashPassword,
+  hashToken,
+  listAuditLogs,
+  resendInvitation,
+  revokeInvitation,
+  setMemberStatus,
+  updateMemberRole,
+} from './team';
+import { hasPermissionRule } from './rbac';
+
+type DbRow = Record<string, unknown>;
+
+async function runTests() {
+  console.log('--- Running Team Management & RBAC Comprehensive Test Suite ---');
+  const d = db();
+
+  // Clean test tables to ensure repeatable state
+  await d.prepare("DELETE FROM team_audit_logs WHERE target_email LIKE '%@test.local'").run();
+  await d.prepare("DELETE FROM team_invitations WHERE email LIKE '%@test.local'").run();
+  await d.prepare("DELETE FROM team_members WHERE email LIKE '%@test.local'").run();
+
+  // Pre-requisite: ensure an initial owner exists for test isolation
+  const initialOwnerPw = hashPassword('OwnerSecret123!');
+  await d
+    .prepare(
+      "INSERT OR IGNORE INTO team_members (name, email, password_hash, role, permissions, status) VALUES ('Initial Owner', 'owner@test.local', ?, 'owner', '[]', 'active')"
+    )
+    .run(initialOwnerPw);
+
+  const owner = (await d.prepare("SELECT * FROM team_members WHERE email = 'owner@test.local'").get()) as DbRow | undefined;
+  assert(owner, 'Initial owner must exist');
+
+  // 1. Admin can invite a member
+  console.log('Test 1: Admin can invite a member...');
+  const invRes = await createInvitation({
+    email: 'staff1@test.local',
+    role: 'staff',
+    permissions: ['products.view', 'orders.view'],
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+    clientIp: '127.0.0.1',
+  });
+  assert.equal(invRes.ok, true, 'Invitation creation should succeed');
+  if (!invRes.ok) return;
+  const rawToken = invRes.rawToken;
+  assert(rawToken, 'Raw token must be returned upon creation');
+
+  // Verify token in database is hashed (raw token never stored)
+  const tokenHash = hashToken(rawToken);
+  const storedInv = (await d
+    .prepare('SELECT * FROM team_invitations WHERE token_hash = ?')
+    .get(tokenHash)) as DbRow | undefined;
+  assert(storedInv, 'Invitation must be saved in database with SHA-256 hash');
+  assert.equal(storedInv.email, 'staff1@test.local');
+  assert.equal(storedInv.status, 'pending');
+  assert.notEqual(storedInv.token_hash, rawToken, 'Stored token must NOT be raw token');
+
+  // 2. Audit log was recorded
+  console.log('Test 2: Audit log was recorded...');
+  const logs = await listAuditLogs(10);
+  const inviteLog = logs.find((l) => l.action === 'invite_sent' && l.target_email === 'staff1@test.local');
+  assert(inviteLog, 'Audit log entry for invite_sent must exist');
+  assert.equal(inviteLog.actor_email, owner.email);
+
+  // 3. Valid invitation can be accepted
+  console.log('Test 3: Valid invitation can be accepted...');
+  const acceptRes = await acceptInvitation(rawToken, {
+    name: 'Staff One',
+    password: 'Password123!',
+    clientIp: '127.0.0.1',
+  });
+  assert.equal(acceptRes.ok, true, 'Accepting valid invitation should succeed');
+  if (!acceptRes.ok) return;
+
+  const staffMember = acceptRes.member;
+  assert.equal(staffMember.email, 'staff1@test.local');
+  assert.equal(staffMember.role, 'staff');
+  assert.equal(staffMember.status, 'active');
+
+  // Verify invitation is marked accepted
+  const updatedInv = (await d.prepare('SELECT status FROM team_invitations WHERE id = ?').get(storedInv.id as number)) as DbRow;
+  assert.equal(updatedInv.status, 'accepted');
+
+  // Verify staff can authenticate
+  const authRes = await authenticateTeamMember('staff1@test.local', 'Password123!');
+  assert.equal(authRes.ok, true, 'Authenticated team member should succeed');
+
+  // Verify bad password fails
+  const badAuth = await authenticateTeamMember('staff1@test.local', 'WrongPassword!');
+  assert.equal(badAuth.ok, false, 'Invalid password must be rejected');
+
+  // 4. Expired invitation cannot be accepted
+  console.log('Test 4: Expired invitation cannot be accepted...');
+  const expInv = await createInvitation({
+    email: 'expired@test.local',
+    role: 'manager',
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(expInv.ok, true);
+  if (!expInv.ok) return;
+
+  // Manually backdate expiration to 2 days ago
+  await d
+    .prepare("UPDATE team_invitations SET expires_at = datetime('now', '-2 days') WHERE id = ?")
+    .run(expInv.invitation.id);
+
+  const expAccept = await acceptInvitation(expInv.rawToken, {
+    name: 'Expired User',
+    password: 'Password123!',
+  });
+  assert.equal(expAccept.ok, false, 'Expired invitation must not be accepted');
+  assert.match(expAccept.error, /expired/i);
+
+  // 5. Revoked invitation cannot be accepted
+  console.log('Test 5: Revoked invitation cannot be accepted...');
+  const revInv = await createInvitation({
+    email: 'revoked@test.local',
+    role: 'staff',
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(revInv.ok, true);
+  if (!revInv.ok) return;
+
+  const revAction = await revokeInvitation(revInv.invitation.id, {
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(revAction.ok, true);
+
+  const revAccept = await acceptInvitation(revInv.rawToken, {
+    name: 'Revoked User',
+    password: 'Password123!',
+  });
+  assert.equal(revAccept.ok, false, 'Revoked invitation must not be accepted');
+  assert.match(revAccept.error, /revoked/i);
+
+  // 6. Duplicate invitations are handled correctly
+  console.log('Test 6: Duplicate invitations handled correctly...');
+  // A. Already existing active member cannot be invited again
+  const dupMemberInv = await createInvitation({
+    email: 'staff1@test.local',
+    role: 'staff',
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(dupMemberInv.ok, false, 'Inviting an existing active member must fail');
+  assert.match(dupMemberInv.error, /already exists/i);
+
+  // B. Creating an invitation when a pending one already exists revokes the older pending one
+  const pending1 = await createInvitation({
+    email: 'pending_dup@test.local',
+    role: 'staff',
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(pending1.ok, true);
+  if (!pending1.ok) return;
+
+  const pending2 = await createInvitation({
+    email: 'pending_dup@test.local',
+    role: 'manager',
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(pending2.ok, true);
+  if (!pending2.ok) return;
+
+  // The first invitation must now be marked revoked
+  const firstInvRow = (await d.prepare('SELECT status FROM team_invitations WHERE id = ?').get(pending1.invitation.id)) as DbRow;
+  assert.equal(firstInvRow.status, 'revoked', 'First invitation must be automatically revoked upon duplicate');
+
+  // 7. Resend invitation works and generates a new token
+  console.log('Test 7: Resend invitation generates fresh token...');
+  const resendRes = await resendInvitation(pending2.invitation.id, {
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(resendRes.ok, true);
+  if (resendRes.ok) {
+    assert.notEqual(resendRes.rawToken, pending2.rawToken, 'Resent token must be freshly generated');
+  }
+
+  // 8. Staff cannot access restricted admin permissions
+  console.log('Test 8: Staff permissions are properly restricted...');
+  assert.equal(hasPermissionRule('staff', [], 'products.view'), true);
+  assert.equal(hasPermissionRule('staff', [], 'settings.manage'), false);
+  assert.equal(hasPermissionRule('staff', [], 'team.manage'), false);
+  assert.equal(hasPermissionRule('staff', [], 'team.invite'), false);
+
+  // 9. Permissions update correctly
+  console.log('Test 9: Updating role and permissions...');
+  const updateRes = await updateMemberRole(staffMember.id, {
+    role: 'manager',
+    permissions: ['analytics.view', 'orders.edit'],
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(updateRes.ok, true);
+  const updatedMember = (await d.prepare('SELECT role, permissions FROM team_members WHERE id = ?').get(staffMember.id)) as DbRow;
+  assert.equal(updatedMember.role, 'manager');
+
+  // 10. Suspended members cannot authenticate / access resources
+  console.log('Test 10: Suspended member enforcement...');
+  const suspendRes = await setMemberStatus(staffMember.id, 'suspended', {
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(suspendRes.ok, true);
+
+  const authSuspended = await authenticateTeamMember('staff1@test.local', 'Password123!');
+  assert.equal(authSuspended.ok, false, 'Suspended member must be blocked from logging in');
+  assert.match(authSuspended.error, /suspended/i);
+
+  // Reactivate
+  const reactivateRes = await setMemberStatus(staffMember.id, 'active', {
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(reactivateRes.ok, true);
+
+  // 11. Removed members lose team access
+  console.log('Test 11: Member deletion...');
+  const delRes = await deleteMember(staffMember.id, {
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(delRes.ok, true);
+
+  const postDeleteAuth = await authenticateTeamMember('staff1@test.local', 'Password123!');
+  assert.equal(postDeleteAuth.ok, false, 'Deleted member cannot authenticate');
+
+  // 12. Owner privileges cannot be removed accidentally
+  console.log('Test 12: Owner protection checks...');
+  // A. Cannot suspend owner
+  const suspendOwner = await setMemberStatus(owner.id as number, 'suspended', {
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(suspendOwner.ok, false, 'Owner cannot be suspended');
+
+  // B. Cannot delete owner
+  const deleteOwner = await deleteMember(owner.id as number, {
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(deleteOwner.ok, false, 'Owner cannot be deleted');
+
+  // C. Cannot demote the only owner
+  const demoteOwner = await updateMemberRole(owner.id as number, {
+    role: 'admin',
+    actorId: owner.id as number,
+    actorEmail: owner.email as string,
+  });
+  assert.equal(demoteOwner.ok, false, 'Cannot demote the last remaining owner');
+
+  // Clean test records
+  await d.prepare("DELETE FROM team_audit_logs WHERE target_email LIKE '%@test.local'").run();
+  await d.prepare("DELETE FROM team_invitations WHERE email LIKE '%@test.local'").run();
+  await d.prepare("DELETE FROM team_members WHERE email LIKE '%@test.local'").run();
+
+  console.log('--- All 12 Team Management Integration & Security Tests Passed (100% OK) ---');
+}
+
+runTests().catch((e) => {
+  console.error('Test failure:', e);
+  process.exit(1);
+});

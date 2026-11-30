@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import { hasPermissionRule } from '@/lib/rbac';
 
 // Stroke icons (24px grid), drawn inline so the admin needs no icon dependency.
 const ICONS: Record<string, string> = {
@@ -14,6 +15,7 @@ const ICONS: Record<string, string> = {
   discounts: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8zM7 7h.01',
   homepage: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  team: 'M17 20h5v-2a3 3 0 0 0-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 0 1 5.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 0 1 9.288 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm6 3a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM7 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
   sale: 'M13 2 3 14h9l-1 8 10-12h-9z',
   pages: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
   subscribers: 'M4 4h16v16H4zM4 6l8 7 8-7',
@@ -21,42 +23,133 @@ const ICONS: Record<string, string> = {
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   menu: 'M3 6h18M3 12h18M3 18h18',
 };
+
 export function Icon({ name, className = 'h-[18px] w-[18px]' }: { name: string; className?: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}><path d={ICONS[name]} /></svg>;
 }
 
-export const GROUPS: { title: string; items: [string, string, string][] }[] = [
-  { title: 'Overview', items: [['/admin', 'Dashboard', 'dashboard'], ['/admin/analytics', 'Analytics', 'analytics']] },
-  { title: 'Sales', items: [['/admin/orders', 'Orders', 'orders'], ['/admin/customers', 'Customers', 'customers'], ['/admin/discounts', 'Discounts', 'discounts']] },
-  { title: 'Catalogue', items: [['/admin/products', 'Products', 'products'], ['/admin/categories', 'Categories', 'categories']] },
-  { title: 'Website', items: [['/admin/homepage', 'Homepage', 'homepage'], ['/admin/sale', 'Sale page', 'sale'], ['/admin/pages', 'Pages', 'pages'], ['/admin/subscribers', 'Subscribers', 'subscribers'], ['/admin/settings', 'Settings & SEO', 'settings']] },
+export type NavItem = [string, string, string, string?];
+
+export const GROUPS: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'Overview',
+    items: [
+      ['/admin', 'Dashboard', 'dashboard', 'dashboard.view'],
+      ['/admin/analytics', 'Analytics', 'analytics', 'analytics.view'],
+    ],
+  },
+  {
+    title: 'Sales',
+    items: [
+      ['/admin/orders', 'Orders', 'orders', 'orders.view'],
+      ['/admin/customers', 'Customers', 'customers', 'customers.view'],
+      ['/admin/discounts', 'Discounts', 'discounts', 'discounts.view'],
+    ],
+  },
+  {
+    title: 'Catalogue',
+    items: [
+      ['/admin/products', 'Products', 'products', 'products.view'],
+      ['/admin/categories', 'Categories', 'categories', 'categories.view'],
+    ],
+  },
+  {
+    title: 'Website',
+    items: [
+      ['/admin/homepage', 'Homepage', 'homepage', 'settings.view'],
+      ['/admin/sale', 'Sale page', 'sale', 'settings.view'],
+      ['/admin/pages', 'Pages', 'pages', 'pages.manage'],
+      ['/admin/subscribers', 'Subscribers', 'subscribers', 'subscribers.view'],
+    ],
+  },
+  {
+    title: 'Management',
+    items: [
+      ['/admin/team', 'Team', 'team', 'team.view'],
+      ['/admin/settings', 'Settings & SEO', 'settings', 'settings.view'],
+    ],
+  },
 ];
 
 export function crumb(path: string) {
-  for (const g of GROUPS) for (const [href, label] of g.items) if (href !== '/admin' && (path === href || path.startsWith(`${href}/`))) return [g.title, label];
+  for (const g of GROUPS) {
+    for (const [href, label] of g.items) {
+      if (href !== '/admin' && (path === href || path.startsWith(`${href}/`))) return [g.title, label];
+    }
+  }
   return ['Overview', 'Dashboard'];
 }
 
-export default function AdminNav({ logout }: { logout: () => Promise<void> }) {
+export type UserBadge = {
+  name: string;
+  email: string;
+  role: string;
+  permissions: string[];
+};
+
+export default function AdminNav({
+  logout,
+  user,
+}: {
+  logout: () => Promise<void>;
+  user?: UserBadge | null;
+}) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const active = (href: string) => (href === '/admin' ? path === href : path === href || path.startsWith(`${href}/`));
+
+  // Filter groups by user permissions
+  const filteredGroups = GROUPS.map((g) => {
+    if (!user || user.role === 'owner') return g;
+    const items = g.items.filter(([, , , perm]) => !perm || hasPermissionRule(user.role, user.permissions, perm));
+    return { ...g, items };
+  }).filter((g) => g.items.length > 0);
+
   return (
     <>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="admin-nav" className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-sand ring-1 ring-white/15 md:hidden" aria-label="Menu">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls="admin-nav"
+        className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-sand ring-1 ring-white/15 md:hidden"
+        aria-label="Menu"
+      >
         <Icon name="menu" />
       </button>
       <nav id="admin-nav" aria-label="Admin" className={`${open ? 'block' : 'hidden'} w-full md:block`} onClick={() => setOpen(false)}>
-        {GROUPS.map((g) => (
+        {user && (
+          <div className="mb-4 rounded-xl border border-white/10 bg-white/5 p-3">
+            <p className="truncate text-[13px] font-semibold text-white">{user.name}</p>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-white/60">
+              <span className="truncate">{user.email}</span>
+              <span className="rounded-full bg-sand/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sand">
+                {user.role}
+              </span>
+            </div>
+          </div>
+        )}
+        {filteredGroups.map((g) => (
           <div key={g.title} className="mt-6 first:mt-2">
             <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-sand/50">{g.title}</p>
             <ul className="grid gap-0.5">
               {g.items.map(([href, label, icon]) => (
                 <li key={href}>
-                  <Link href={href} aria-current={active(href) ? 'page' : undefined}
-                    className={`group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[14px] transition-all ${active(href) ? 'bg-gradient-to-r from-sand/20 to-sand/5 text-white shadow-[inset_0_0_0_1px_rgba(212,178,137,.25)]' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
+                  <Link
+                    href={href}
+                    aria-current={active(href) ? 'page' : undefined}
+                    className={`group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[14px] transition-all ${
+                      active(href)
+                        ? 'bg-gradient-to-r from-sand/20 to-sand/5 text-white shadow-[inset_0_0_0_1px_rgba(212,178,137,.25)]'
+                        : 'text-white/65 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
                     {active(href) && <span className="absolute -left-4 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r bg-sand" />}
-                    <Icon name={icon} className={`h-[18px] w-[18px] ${active(href) ? 'text-sand' : 'text-white/45 group-hover:text-sand'}`} />{label}
+                    <Icon
+                      name={icon}
+                      className={`h-[18px] w-[18px] ${active(href) ? 'text-sand' : 'text-white/45 group-hover:text-sand'}`}
+                    />
+                    {label}
                   </Link>
                 </li>
               ))}
@@ -64,8 +157,20 @@ export default function AdminNav({ logout }: { logout: () => Promise<void> }) {
           </div>
         ))}
         <div className="mt-8 grid gap-0.5 border-t border-white/10 pt-4">
-          <Link href="/" target="_blank" className="flex items-center gap-3 rounded-xl px-3 py-2 text-[14px] text-white/65 hover:bg-white/5 hover:text-white"><Icon name="shop" className="h-[18px] w-[18px] text-white/45" />View shop</Link>
-          <form action={logout}><button className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[14px] text-white/65 hover:bg-white/5 hover:text-white"><Icon name="logout" className="h-[18px] w-[18px] text-white/45" />Log out</button></form>
+          <Link
+            href="/"
+            target="_blank"
+            className="flex items-center gap-3 rounded-xl px-3 py-2 text-[14px] text-white/65 hover:bg-white/5 hover:text-white"
+          >
+            <Icon name="shop" className="h-[18px] w-[18px] text-white/45" />
+            View shop
+          </Link>
+          <form action={logout}>
+            <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[14px] text-white/65 hover:bg-white/5 hover:text-white">
+              <Icon name="logout" className="h-[18px] w-[18px] text-white/45" />
+              Log out
+            </button>
+          </form>
         </div>
       </nav>
     </>
@@ -74,5 +179,10 @@ export default function AdminNav({ logout }: { logout: () => Promise<void> }) {
 
 export function Crumb() {
   const [group, label] = crumb(usePathname());
-  return <p className="text-[12px] uppercase tracking-[0.22em] text-muted">Studio <span className="mx-1.5 text-gold">/</span> {group} <span className="mx-1.5 text-gold">/</span> <span className="text-ink-2">{label}</span></p>;
+  return (
+    <p className="text-[12px] uppercase tracking-[0.22em] text-muted">
+      Studio <span className="mx-1.5 text-gold">/</span> {group} <span className="mx-1.5 text-gold">/</span>{' '}
+      <span className="text-ink-2">{label}</span>
+    </p>
+  );
 }

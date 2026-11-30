@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { hit, peek } from './rateLimit';
+import { db } from './db';
+import { hasPermissionRule, type Permission, type Role } from './rbac';
 
 const COOKIE = 'kk_admin';
 const MAX_AGE = 60 * 60 * 12; // 12 hours
@@ -45,6 +47,14 @@ export async function startSession() {
   });
 }
 
+export async function startMemberSession(memberId: number) {
+  const exp = String(Math.floor(Date.now() / 1000) + MAX_AGE);
+  const payload = `m:${memberId}:${exp}`;
+  (await cookies()).set(COOKIE, `${payload}.${sign(payload)}`, {
+    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: MAX_AGE,
+  });
+}
+
 function allowedOrigins() {
   // VERCEL_URL / VERCEL_BRANCH_URL let admin sign-in work on preview deployments too.
   const vercel = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean).map((h) => `https://${h}`);
@@ -78,17 +88,89 @@ export async function endSession() {
   (await cookies()).delete(COOKIE);
 }
 
-export async function isAdmin() {
-  if (!adminConfigured()) return false;
+export type AuthUser = {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  permissions: string[];
+  status: 'active' | 'suspended';
+};
+
+export async function getCurrentUser(): Promise<AuthUser | null> {
   const v = (await cookies()).get(COOKIE)?.value;
-  if (!v) return false;
+  if (!v || !secret()) return null;
+
+  // Case 1: Team Member session format: m:<id>:<exp>.<sig>
+  if (v.startsWith('m:')) {
+    const parts = v.split('.');
+    if (parts.length !== 2) return null;
+    const [payload, sig] = parts;
+    const [, idStr, exp] = payload.split(':');
+    if (!idStr || !exp || !sig) return null;
+    if (Number(exp) <= Date.now() / 1000) return null;
+    if (!safeEqual(sig, sign(payload))) return null;
+
+    const memberId = Number(idStr);
+    if (!Number.isInteger(memberId)) return null;
+
+    const row = (await db()
+      .prepare('SELECT id, name, email, role, permissions, status FROM team_members WHERE id = ?')
+      .get(memberId)) as { id: number; name: string; email: string; role: Role; permissions: string; status: 'active' | 'suspended' } | undefined;
+
+    if (!row || row.status === 'suspended') return null;
+
+    return {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      permissions: JSON.parse(row.permissions || '[]'),
+      status: row.status,
+    };
+  }
+
+  // Case 2: Store Owner session format: <exp>.<sig>
   const [exp, sig] = v.split('.');
-  return Boolean(exp && sig && safeEqual(sig, sign(exp)) && Number(exp) > Date.now() / 1000);
+  if (!exp || !sig || Number(exp) <= Date.now() / 1000) return null;
+  if (!safeEqual(sig, sign(exp))) return null;
+
+  return {
+    id: 0,
+    name: 'Store Owner',
+    email: 'owner@store',
+    role: 'owner',
+    permissions: ['*'],
+    status: 'active',
+  };
+}
+
+export async function isAdmin(): Promise<boolean> {
+  const user = await getCurrentUser();
+  return user !== null && user.status === 'active';
+}
+
+export async function hasPermission(permission: Permission | string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (!user || user.status !== 'active') return false;
+  return hasPermissionRule(user.role, user.permissions, permission);
+}
+
+/** Call at the top of admin pages and server actions requiring a specific permission. */
+export async function requirePermission(permission: Permission | string): Promise<AuthUser> {
+  const user = await getCurrentUser();
+  if (!user || user.status !== 'active') redirect('/admin/login');
+  if (!hasPermissionRule(user.role, user.permissions, permission)) {
+    redirect('/admin?error=' + encodeURIComponent('You do not have permission to access that area.'));
+  }
+  return user;
 }
 
 /** Call at the top of every admin page and every admin server action / route. */
-export async function requireAdmin() {
-  if (!(await isAdmin())) redirect('/admin/login');
+export async function requireAdmin(): Promise<AuthUser> {
+  const user = await getCurrentUser();
+  if (!user || user.status !== 'active') redirect('/admin/login');
+  return user;
 }
 
 // Shared across server instances via the rate_limits table: 5 failed sign-ins lock an IP out for 15 minutes.

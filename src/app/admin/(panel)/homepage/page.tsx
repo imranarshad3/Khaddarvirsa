@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
+import { requirePermission } from '@/lib/auth';
 import { getSettings } from '@/lib/settings';
 import { saveHomepage } from '../../actions';
 import { Area, Card, Field, H1, Notice, Save, type SP } from '../ui';
@@ -7,6 +8,7 @@ import { Area, Card, Field, H1, Notice, Save, type SP } from '../ui';
 export const metadata = { title: 'Homepage' };
 
 export default async function Homepage({ searchParams }: { searchParams: SP }) {
+  await requirePermission('settings.view');
   const { sliders } = (await getSettings());
   const featured = (await db().prepare('SELECT id, name, home_order_no FROM sub_categories WHERE featured = 1 ORDER BY home_order_no, name').all()) as { id: number; name: string; home_order_no: number }[];
   return (

@@ -1,5 +1,6 @@
 import ConfirmButton from '../ConfirmButton';
 import { db } from '@/lib/db';
+import { requirePermission } from '@/lib/auth';
 import { rs } from '@/lib/pricing';
 import { deleteDiscount, saveDiscount } from '../../actions';
 import { Card, Check, H1, Notice, Save, type SP } from '../ui';
@@ -25,6 +26,7 @@ function DiscountForm({ d }: { d?: D }) {
 }
 
 export default async function Discounts({ searchParams }: { searchParams: SP }) {
+  await requirePermission('discounts.view');
   const list = (await db().prepare('SELECT * FROM discounts ORDER BY id DESC').all()) as D[];
   return (
     <>

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
+import { requirePermission } from '@/lib/auth';
 import { rs } from '@/lib/pricing';
 import { Card, H1, type SP } from '../ui';
 
@@ -7,6 +8,7 @@ export const metadata = { title: 'Customers' };
 
 // The shop has guest checkout only, so a "customer" is everyone who ordered with the same phone number.
 export default async function Customers({ searchParams }: { searchParams: SP }) {
+  await requirePermission('customers.view');
   const { q = '' } = await searchParams;
   const like = `%${q.trim()}%`;
   const rows = (await db().prepare(`SELECT phone, MAX(name) name, MAX(email) email, MAX(city) city, COUNT(*) orders,

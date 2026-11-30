@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
+import { requirePermission } from '@/lib/auth';
 import { deletePage, savePage } from '../../actions';
 import ConfirmButton from '../ConfirmButton';
 import { getSettings } from '@/lib/settings';
@@ -9,6 +10,7 @@ export const metadata = { title: 'Pages' };
 type P = { slug: string; title: string; body: string; meta_description: string | null; updated_at: string };
 
 export default async function Pages({ searchParams }: { searchParams: SP }) {
+  await requirePermission('pages.manage');
   const sp = await searchParams;
   const pages = (await db().prepare('SELECT * FROM pages ORDER BY title').all()) as P[];
   const edit = pages.find((p) => p.slug === sp.edit);

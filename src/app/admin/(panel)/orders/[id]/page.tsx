@@ -6,12 +6,14 @@ import { imageUrl } from '@/lib/catalog';
 import { ORDER_STATUSES, PAYMENT_METHODS, type Order, type OrderItem } from '@/lib/orders';
 import { updateOrder } from '../../../actions';
 import { getSettings, siteUrl, whatsappLink } from '@/lib/settings';
+import { requirePermission } from '@/lib/auth';
 import PrintButton from './PrintButton';
 import { Area, Card, Field, H1, Notice, Save, StatusPill, type SP } from '../../ui';
 
 export const metadata = { title: 'Order' };
 
 export default async function OrderDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
+  await requirePermission('orders.view');
   const id = Number((await params).id);
   const o = (await db().prepare('SELECT * FROM orders WHERE id = ?').get(id)) as (Order & { updated_at: string }) | undefined;
   if (!o) notFound();

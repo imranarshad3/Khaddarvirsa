@@ -65,6 +65,53 @@ CREATE INDEX IF NOT EXISTS sub_categories_cat ON sub_categories(category_id);
 CREATE INDEX IF NOT EXISTS order_items_order ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS orders_created ON orders(created_at);
 CREATE INDEX IF NOT EXISTS orders_phone ON orders(phone);
+CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS products_hidden_stock ON products(hidden, in_stock);
+CREATE INDEX IF NOT EXISTS products_premium ON products(premium);
+CREATE INDEX IF NOT EXISTS products_on_sale ON products(on_sale);
+
+-- Team Management & RBAC tables
+CREATE TABLE IF NOT EXISTS team_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT,
+  role TEXT NOT NULL DEFAULT 'staff',
+  permissions TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'active',
+  invited_by INTEGER REFERENCES team_members(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_active_at TEXT
+);
+CREATE TABLE IF NOT EXISTS team_invitations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL COLLATE NOCASE,
+  role TEXT NOT NULL DEFAULT 'staff',
+  permissions TEXT NOT NULL DEFAULT '[]',
+  token_hash TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'pending',
+  invited_by INTEGER REFERENCES team_members(id),
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS team_audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id TEXT NOT NULL,
+  actor_email TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target_email TEXT NOT NULL,
+  details TEXT,
+  ip_address TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_team_members_email ON team_members(email);
+CREATE INDEX IF NOT EXISTS idx_team_members_status ON team_members(status);
+CREATE INDEX IF NOT EXISTS idx_team_invitations_token ON team_invitations(token_hash);
+CREATE INDEX IF NOT EXISTS idx_team_invitations_email ON team_invitations(email);
+CREATE INDEX IF NOT EXISTS idx_team_invitations_status ON team_invitations(status);
+CREATE INDEX IF NOT EXISTS idx_team_audit_logs_created ON team_audit_logs(created_at);
 `;
 
 type Runner = { execute: Client['execute'] };

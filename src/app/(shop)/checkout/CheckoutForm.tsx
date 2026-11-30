@@ -131,8 +131,8 @@ export default function CheckoutForm({ bank, bankNote, buyNow }: { bank: Setting
                 type="tel"
                 required
                 inputMode="tel"
-                pattern="(?:\+?92|0)[\d\s\-]{10,13}"
-                title="Please enter a valid 11-digit Pakistani mobile number (e.g. 03001234567 or +923001234567)"
+                pattern="(?:\+?92|0)\s*3[\d\s\-]{9,12}"
+                title="Please enter a valid 11-digit Pakistani mobile number starting with 03 (e.g. 03001234567 or +923001234567)"
                 placeholder="03XXXXXXXXX"
                 autoComplete="tel"
                 className={input}
