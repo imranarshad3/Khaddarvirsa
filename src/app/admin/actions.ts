@@ -177,6 +177,7 @@ const BULK: Record<string, string> = {
   hide: 'hidden = 1', show: 'hidden = 0',
   in: 'in_stock = CASE WHEN stock = 0 THEN 0 ELSE 1 END', out: 'in_stock = 0', // a tracked stock of 0 stays out of stock
   sale_on: 'on_sale = 1', sale_off: 'on_sale = 0', premium_off: 'premium = 0',
+  sale_clear: 'sale_price = NULL, on_sale = 0',
 };
 
 /** One action on every ticked product in the list: hide/show, stock, sale, premium, delete. */
@@ -200,6 +201,12 @@ export async function bulkProducts(form: FormData) {
     const upd = d.prepare(`UPDATE products SET premium = ?, updated_at = datetime('now') WHERE id = ? AND premium = 0`);
     for (const id of ids) if ((await upd.run(next + 1, id)).changes) next++;
   });
+  else if (op === 'sale_pct') {
+    const pct = Number(str(form, 'bulk_pct'));
+    if (!Number.isInteger(pct) || pct < 1 || pct > 90) fail(back, 'Type a discount between 1 and 90 percent in the "% off" box, then apply.');
+    // MAX(1, ...) so a big discount can never price a product at zero or below.
+    await db().prepare(`UPDATE products SET sale_price = MAX(1, CAST(ROUND(price * (100 - ?) / 100.0) AS INTEGER)), on_sale = 1, updated_at = datetime('now') WHERE id IN (${marks})`).run(pct, ...ids);
+  }
   else if (BULK[op]) await db().prepare(`UPDATE products SET ${BULK[op]}, updated_at = datetime('now') WHERE id IN (${marks})`).run(...ids);
   else fail(back, 'Unknown action.');
   redirect(`${back}${back.includes('?') ? '&' : '?'}saved=1`);

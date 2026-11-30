@@ -1,6 +1,6 @@
 'use client';
 import { useT } from '@/components/i18n/LangProvider';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart, type CartItem } from '@/components/cart/CartProvider';
 import { BagIcon, CheckIcon, HeartIcon, HeartFilledIcon } from '@/components/icons';
@@ -88,6 +88,16 @@ export function ProductActions({ item }: { item: Item }) {
   const [qty, setQty] = useState(1);
   const inCart = items.find((i) => i.id === item.id);
   const step = 'flex h-full w-11 items-center justify-center text-[20px] text-ink transition-colors hover:text-gold-dark disabled:opacity-30';
+  // Phones: once the buy box has scrolled above the viewport, Buy Now follows the reader in a bar at the bottom.
+  const sentinel = useRef<HTMLDivElement>(null);
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
     <div className="space-y-3">
       <div className="flex gap-3">
@@ -106,6 +116,21 @@ export function ProductActions({ item }: { item: Item }) {
         className="h-14 w-full rounded-full bg-ink text-[13px] font-semibold uppercase tracking-[0.22em] text-white transition-colors hover:bg-gold-dark disabled:opacity-70">
         {t(going ? 'Opening checkout…' : 'Buy it Now')}
       </button>
+      <div ref={sentinel} aria-hidden className="h-px" />
+      <div aria-hidden={!past} inert={!past || undefined}
+        className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(53,34,24,.45)] backdrop-blur transition-transform duration-300 md:hidden ${past ? 'translate-y-0' : 'translate-y-full'}`}>
+        <div className="flex items-center gap-3">
+          <img src={item.img} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded object-cover" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] leading-tight text-ink-2">{item.title}</p>
+            <p className="font-display text-[17px] leading-tight text-ink">Rs {(item.price * qty).toLocaleString()}</p>
+          </div>
+          <button type="button" onClick={() => buy(item, qty)} onPointerEnter={prefetch} disabled={going} aria-busy={going}
+            className="h-12 shrink-0 rounded-full bg-ink px-6 text-[12px] font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:bg-gold-dark disabled:opacity-70">
+            {t(going ? 'Opening…' : 'Buy Now')}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

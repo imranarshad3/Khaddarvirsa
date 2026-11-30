@@ -9,7 +9,7 @@ import { SectionBar, JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBa
 import { ProductGrid, cartItemOf } from '@/components/product/ProductCard';
 import ProductGallery from '@/components/product/ProductGallery';
 import { ProductActions } from '@/components/product/CartButtons';
-import { CheckIcon, ChevronDown, TruckIcon } from '@/components/icons';
+import { CheckIcon, ChevronDown, EyeIcon, ReturnIcon, TruckIcon } from '@/components/icons';
 import PaymentLogos from '@/components/PaymentLogos';
 
 type Props = { params: Promise<{ alias: string }> };
@@ -106,6 +106,8 @@ export default async function ProductPage({ params }: Props) {
                 : s.free_shipping_over > 0 ? `${t('Free delivery on orders above')} Rs ${s.free_shipping_over.toLocaleString()}`
                 : s.shipping_charges > 0 ? `${t('Delivery')} Rs ${s.shipping_charges.toLocaleString()}` : t('Delivered to your door')}
             </li>
+            <li className="flex items-start gap-3"><EyeIcon className="mt-0.5 h-5 w-5 shrink-0 text-gold-dark" /> {t('Open the parcel and check before you pay')}</li>
+            <li className="flex items-start gap-3"><ReturnIcon className="mt-0.5 h-5 w-5 shrink-0 text-gold-dark" /> {t('7 day return and exchange')}</li>
           </ul>
 
           <details open className="group mt-8 border-t border-line">
