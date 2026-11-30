@@ -35,6 +35,17 @@ export default async function HomePage() {
     ? s.home_hero_photos.map((h) => [h.img, h.focus] as [string, number])
     : [['/hero/shop-hero-wide.webp', 66], ['/hero/about-hero-wide.webp', 62], ['/hero/product-craft-courtyard.webp', 64]];
   banners.forEach((b, k) => { if (heroPhotos[k]) { b.images = [heroPhotos[k][0], ...b.images]; b.focus = heroPhotos[k][1]; } });
+  // Admin can add more hero photos than there are collections, so the extras become slides of their own
+  // and reuse the headlines and collection links in order; otherwise an added photo would never be shown.
+  const fromCats = banners.length;
+  heroPhotos.slice(fromCats).forEach(([img, focus], k) => {
+    const c = cats.length ? cats[(fromCats + k) % cats.length] : undefined;
+    const [title, text] = lines[(fromCats + k) % lines.length];
+    banners.push({
+      eyebrow: c ? c.name : s.store_name, title, text,
+      href: c ? `/main-category/${c.alias}` : '/', cta: c ? `${t('Shop')} ${c.name}` : t('Shop'), images: [img], focus,
+    });
+  });
   const onSale = (await saleProducts());
   const maxOff = Math.max(0, ...onSale.map(discountPercent));
   if (pics(onSale).length === 2) banners.splice(1, 0, {

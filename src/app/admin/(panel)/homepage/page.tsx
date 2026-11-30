@@ -54,8 +54,9 @@ export default async function Homepage({ searchParams }: { searchParams: SP }) {
             defaultValue={s.home_hero_photos.map((h) => `${h.img} | ${h.focus}`).join('\n')}
             hint="Focus % is where the person stands across the photo, so phones crop around them. Leave empty to keep the built-in photos." />
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><label className="label" htmlFor="new_hero_photo">Add a hero photo (wide, about 1600×900)</label>
-              <input id="new_hero_photo" type="file" name="new_hero_photo" accept="image/jpeg,image/png,image/webp,image/gif" /></div>
+            <div><label className="label" htmlFor="new_hero_photo">Add hero photos (wide, about 1600×900)</label>
+              <input id="new_hero_photo" type="file" name="new_hero_photo" accept="image/jpeg,image/png,image/webp,image/gif" multiple />
+              <p className="mt-1 text-[13px] text-muted">Pick several photos at once to add several slides. Up to 8 photos in total. One save must stay under 4&nbsp;MB altogether, so add large photos in small batches.</p></div>
           </div>
           <div><Save /></div>
         </form>

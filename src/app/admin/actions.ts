@@ -358,10 +358,15 @@ export async function saveHomepage(form: FormData) {
 /** Homepage copy and hero photos. Separate from the slider form so saving one cannot wipe the other. */
 export async function saveHomepageContent(form: FormData) {
   await requirePermission('settings.manage');
-  const home_hero_photos = homePhotoRows(pipes(form, 'home_hero_photos'));
-  let added: string | null = null;
-  try { added = await saveImage(form.get('new_hero_photo')); } catch (e) { fail('/admin/homepage', (e as Error).message); }
-  if (added) home_hero_photos.push({ img: added, focus: 50 });
+  // Several photos can be picked at once; adding them to the rows before homePhotoRows keeps the 8-photo cap on the total.
+  const added: string[] = [];
+  try {
+    for (const f of form.getAll('new_hero_photo')) {
+      const url = await saveImage(f);
+      if (url) added.push(url);
+    }
+  } catch (e) { fail('/admin/homepage', (e as Error).message); }
+  const home_hero_photos = homePhotoRows([...pipes(form, 'home_hero_photos'), ...added.map((img) => [img, '50'])]);
   await saveSettings({
     home_hero: homeTextRows(pipes(form, 'home_hero')),
     home_perks: homeTextRows(pipes(form, 'home_perks'), 60, 120),
