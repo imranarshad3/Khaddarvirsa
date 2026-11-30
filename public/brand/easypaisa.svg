@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" role="img" aria-label="Easypaisa">
+  <rect x="12" y="54" width="232" height="148" rx="14" stroke="#352218" stroke-opacity=".12" stroke-width="4"/>
+  <rect x="88" y="72" width="80" height="112" rx="14" fill="#00A651"/>
+  <rect x="98" y="86" width="60" height="70" rx="6" fill="#ffffff"/>
+  <path d="M110 106h36M110 119h36M110 132h22" stroke="#00A651" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="128" cy="169" r="6" fill="#ffffff"/>
+</svg>

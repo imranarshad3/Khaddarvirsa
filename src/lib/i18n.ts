@@ -57,6 +57,7 @@ export const UR: Record<string, string> = {
   '(optional)': '(اختیاری)', 'Contact & delivery': 'رابطہ اور ڈیلیوری', 'Full name': 'پورا نام', 'Mobile number': 'موبائل نمبر', 'City': 'شہر', 'Full address': 'مکمل پتہ',
   'House, street, area': 'مکان، گلی، علاقہ', 'Delivery address': 'ڈیلیوری کا پتہ', 'Order notes': 'آرڈر کے نوٹس', 'Payment': 'ادائیگی', 'Payment method': 'ادائیگی کا طریقہ',
   'Pay in cash when your parcel arrives': 'پارسل ملنے پر نقد ادائیگی کریں', 'Transfer to our account before dispatch': 'روانگی سے پہلے ہمارے اکاؤنٹ میں رقم بھیجیں',
+  'Easypaisa': 'ایزی پیسہ', 'Send to our Easypaisa account before dispatch': 'روانگی سے پہلے ہمارے ایزی پیسہ اکاؤنٹ میں رقم بھیجیں',
   'Direct Bank Transfer': 'براہ راست بینک ٹرانسفر', 'Title': 'ٹائٹل', 'Account': 'اکاؤنٹ', 'Order summary': 'آرڈر کا خلاصہ', 'Buying now': 'ابھی خرید رہے ہیں',
   'item(s) in your bag': 'پیس آپ کے بیگ میں', 'Out of stock, please remove': 'دستیاب نہیں، براہ کرم ہٹائیں', 'Discount code': 'ڈسکاؤنٹ کوڈ', 'Apply': 'لگائیں',
   'That discount code is not valid for this order.': 'یہ ڈسکاؤنٹ کوڈ اس آرڈر کے لیے درست نہیں۔', 'This code needs a higher order total.': 'اس کوڈ کے لیے آرڈر کی رقم زیادہ ہونی چاہیے۔',

@@ -1,11 +1,12 @@
 'use server';
 // Every action re-checks the admin session on the server: the panel layout check alone does not protect actions.
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db, tx } from '@/lib/db';
 import { endSession, loginThrottled, recordLoginFailure, requirePermission, startMemberSession } from '@/lib/auth';
 import { saveImage } from '@/lib/uploads';
 import { getSettings, saveSettings, type Settings } from '@/lib/settings';
-import { applyOrderUpdate } from '@/lib/orders';
+import { applyOrderUpdate, normalizePhone } from '@/lib/orders';
 import { parseCsv } from '@/lib/csv';
 import { slugify } from '@/lib/slug';
 import { clientIp, hit } from '@/lib/rateLimit';
@@ -20,8 +21,11 @@ import {
   authenticateTeamMember,
   resetPasswordWithToken,
   sendPasswordReset,
+  logTeamAction,
+  INVITE_COOKIE,
 } from '@/lib/team';
 import type { Role } from '@/lib/rbac';
+import { notifyNewOrder, sendTestEmail, sendTestWhatsApp, type NotificationChannel } from '@/lib/notify';
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const optStr = (f: FormData, k: string) => str(f, k) || null;
@@ -34,6 +38,21 @@ function fail(path: string, msg: string): never {
   redirect(`${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(msg)}`);
 }
 function isUnique(e: unknown) { return e instanceof Error && /UNIQUE/.test(e.message); }
+
+/**
+ * An invitation link is a credential: whoever opens it becomes a team member. It is handed to the next
+ * page render in a short-lived httpOnly cookie instead of the query string, which would leave the token in
+ * browser history, server access logs and the Referer header of anything the page loads.
+ */
+async function stashInviteLink(data: { token: string; email: string; emailed: boolean }) {
+  (await cookies()).set(INVITE_COOKIE, JSON.stringify(data), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/admin/team',
+    maxAge: 10 * 60,
+  });
+}
 function isNextRedirect(e: unknown): boolean {
   return Boolean(
     e &&
@@ -286,6 +305,9 @@ export async function deleteDiscount(form: FormData) {
 /* ---------------- settings, homepage, pages ---------------- */
 export async function saveStoreSettings(form: FormData) {
   await requirePermission('settings.manage');
+  const epNumber = str(form, 'easypaisa_number');
+  const epNormalized = epNumber ? normalizePhone(epNumber) : '';
+  if (epNumber && !epNormalized) fail('/admin/settings', 'Easypaisa number must be a Pakistani mobile, e.g. 03001234567.');
   const patch: Partial<Settings> = {
     store_name: str(form, 'store_name') || 'Khaddar Virsa',
     top_bar_text: lines(form, 'top_bar_text'),
@@ -296,6 +318,7 @@ export async function saveStoreSettings(form: FormData) {
     social: pipes(form, 'social').filter((p) => p.length >= 3 && /^https?:\/\//.test(p[2])).map(([key, name, link]) => ({ key: key.toLowerCase(), name, link })),
     bank_details: pipes(form, 'bank_details').filter((p) => p.length >= 4).map(([bank, account_title, account_number, iban]) => ({ bank, account_title, account_number, iban })),
     bank_note: str(form, 'bank_note'),
+    easypaisa: { title: str(form, 'easypaisa_title'), number: epNormalized || '' },
     seo_title: str(form, 'seo_title'),
     seo_description: str(form, 'seo_description'),
   };
@@ -407,7 +430,8 @@ export async function inviteTeamMember(form: FormData) {
     });
 
     if (!res.ok) fail(back, res.error);
-    redirect(`/admin/team?saved=1&token=${res.rawToken}&inviteEmail=${encodeURIComponent(email)}`);
+    await stashInviteLink({ token: res.rawToken, email, emailed: res.emailed });
+    redirect('/admin/team?invite=1');
   } catch (err) {
     if (isNextRedirect(err)) throw err;
     console.error('inviteTeamMember failed:', err);
@@ -428,7 +452,8 @@ export async function resendInvitationAction(form: FormData) {
       clientIp: ip,
     });
     if (!res.ok) fail(back, res.error);
-    redirect(`/admin/team?saved=1&token=${res.rawToken}`);
+    await stashInviteLink({ token: res.rawToken, email: res.email, emailed: res.emailed });
+    redirect('/admin/team?invite=1');
   } catch (err) {
     if (isNextRedirect(err)) throw err;
     console.error('resendInvitationAction failed:', err);
@@ -617,3 +642,66 @@ export async function resetPasswordAction(form: FormData) {
   redirect('/admin');
 }
 
+/* ---------------- Order notifications ---------------- */
+
+const NOTIFY_PAGE = '/admin/settings/notifications';
+
+/** Validates and stores the notification form. Shared by Save and by the two test buttons, so a test
+ *  always uses the recipient the admin is looking at rather than the last saved one. */
+async function persistNotificationSettings(form: FormData, actor: { id: string | number; email: string }) {
+  const email = str(form, 'notify_email_to').slice(0, 150);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(NOTIFY_PAGE, 'Enter a valid admin recipient email address.');
+  const whatsapp = str(form, 'notify_whatsapp_to').slice(0, 25);
+  const digits = whatsapp.replace(/\D/g, '');
+  if (whatsapp && (digits.length < 8 || digits.length > 15))
+    fail(NOTIFY_PAGE, 'Enter the WhatsApp number in full international format, e.g. 923001234567.');
+  await saveSettings({
+    notify_email_enabled: Boolean(form.get('notify_email_enabled')),
+    notify_email_to: email,
+    notify_whatsapp_enabled: Boolean(form.get('notify_whatsapp_enabled')),
+    notify_whatsapp_to: whatsapp,
+  });
+  // Who changed the recipients and when, in the panel's existing audit log.
+  await logTeamAction({
+    actorId: actor.id, actorEmail: actor.email, action: 'notification_settings_updated', targetEmail: email || '(unchanged)',
+    details: { email_enabled: Boolean(form.get('notify_email_enabled')), whatsapp_enabled: Boolean(form.get('notify_whatsapp_enabled')), whatsapp_to: whatsapp },
+    ipAddress: await clientIp(),
+  });
+}
+
+export async function saveNotificationSettings(form: FormData) {
+  const user = await requirePermission('settings.manage');
+  await persistNotificationSettings(form, user);
+  redirect(`${NOTIFY_PAGE}?saved=1`);
+}
+
+/** Test sends cost money and quota, so they are capped per admin IP as well as permission-gated. */
+async function guardTest() {
+  const user = await requirePermission('settings.manage');
+  if ((await hit(`notifytest:${await clientIp()}`, 60 * 60)) > 12)
+    fail(NOTIFY_PAGE, 'Too many test messages in the last hour. Please wait before testing again.');
+  return user;
+}
+
+const backWith = (r: { ok: boolean; message: string }): never =>
+  redirect(`${NOTIFY_PAGE}?${r.ok ? 'saved' : 'error'}=${encodeURIComponent(r.message)}`);
+
+export async function testEmailNotification(form: FormData) {
+  await persistNotificationSettings(form, await guardTest());
+  backWith(await sendTestEmail());
+}
+
+export async function testWhatsAppNotification(form: FormData) {
+  await persistNotificationSettings(form, await guardTest());
+  backWith(await sendTestWhatsApp());
+}
+
+/** Re-sends one logged notification that failed (force: it ignores the duplicate guard for that row only). */
+export async function retryNotification(form: FormData) {
+  await requirePermission('settings.manage');
+  const number = str(form, 'order_number');
+  const channel = str(form, 'channel') as NotificationChannel;
+  if (!number || !['email_admin', 'email_customer', 'whatsapp_admin'].includes(channel)) fail(NOTIFY_PAGE, 'Unknown notification.');
+  await notifyNewOrder(number, { force: true, only: channel });
+  redirect(`${NOTIFY_PAGE}?saved=${encodeURIComponent(`Retried ${channel.replace('_', ' ')} for order ${number}. See the log below for the result.`)}`);
+}

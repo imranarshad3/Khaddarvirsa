@@ -12,7 +12,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     <>
       <PageBanner title="Checkout" crumbs={[{ name: 'Cart', href: '/cart-detail' }, { name: 'Checkout' }]} />
       <div className="container-kk mt-8">
-        <CheckoutForm bank={s.bank_details} bankNote={s.bank_note} buyNow={now === '1'} />
+        <CheckoutForm bank={s.bank_details} bankNote={s.bank_note} easypaisa={s.easypaisa} buyNow={now === '1'} />
       </div>
     </>
   );

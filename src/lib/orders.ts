@@ -5,7 +5,7 @@ import { getSettings } from './settings';
 import { totals, unitPrice, type Discount } from './pricing';
 import { imageUrl, type Product } from './catalog';
 
-export const PAYMENT_METHODS = { cod: 'Cash on Delivery', bank: 'Direct Bank Transfer' } as const;
+export const PAYMENT_METHODS = { cod: 'Cash on Delivery', bank: 'Direct Bank Transfer', easypaisa: 'Easypaisa' } as const;
 export type PaymentMethod = keyof typeof PAYMENT_METHODS;
 export const ORDER_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
 
@@ -53,6 +53,7 @@ export async function placeOrder(input: OrderInput) {
   if (!qtyById.size) throw new OrderError('Your cart is empty.');
 
   const s = await getSettings();
+  if (input.payment_method === 'easypaisa' && !s.easypaisa.number) throw new OrderError('Easypaisa is unavailable right now. Please choose another payment method.');
   // One transaction: prices and stock are read and written together, so two buyers cannot take the last piece twice.
   return tx(async (d) => {
     const getProduct = d.prepare('SELECT * FROM products WHERE id = ? AND hidden = 0');

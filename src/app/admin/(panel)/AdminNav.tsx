@@ -22,6 +22,7 @@ const ICONS: Record<string, string> = {
   shop: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   menu: 'M3 6h18M3 12h18M3 18h18',
+  notifications: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
 };
 
 export function Icon({ name, className = 'h-[18px] w-[18px]' }: { name: string; className?: string }) {
@@ -67,17 +68,28 @@ export const GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       ['/admin/team', 'Team', 'team', 'team.view'],
       ['/admin/settings', 'Settings & SEO', 'settings', 'settings.view'],
+      ['/admin/settings/notifications', 'Notifications', 'notifications', 'settings.view'],
     ],
   },
 ];
 
-export function crumb(path: string) {
+/** True when `path` is href or below it. */
+const under = (path: string, href: string) => (href === '/admin' ? path === href : path === href || path.startsWith(`${href}/`));
+
+/** The deepest nav entry containing `path`, so a sub-page does not also match its parent. */
+function match(path: string) {
+  let best: { group: string; label: string; href: string } | null = null;
   for (const g of GROUPS) {
     for (const [href, label] of g.items) {
-      if (href !== '/admin' && (path === href || path.startsWith(`${href}/`))) return [g.title, label];
+      if (under(path, href) && (!best || href.length > best.href.length)) best = { group: g.title, label, href };
     }
   }
-  return ['Overview', 'Dashboard'];
+  return best;
+}
+
+export function crumb(path: string) {
+  const m = match(path);
+  return m && m.href !== '/admin' ? [m.group, m.label] : ['Overview', 'Dashboard'];
 }
 
 export type UserBadge = {
@@ -96,7 +108,7 @@ export default function AdminNav({
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const active = (href: string) => (href === '/admin' ? path === href : path === href || path.startsWith(`${href}/`));
+  const active = (href: string) => match(path)?.href === href;
 
   // Filter groups by user permissions
   const filteredGroups = GROUPS.map((g) => {

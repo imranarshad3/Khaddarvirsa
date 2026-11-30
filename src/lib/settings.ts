@@ -22,16 +22,25 @@ export type Settings = {
   social: { key: string; name: string; link: string }[];
   bank_details: { account_title: string; bank: string; account_number: string; iban: string }[];
   bank_note: string;
+  /** Easypaisa wallet. An empty number hides the option at checkout. */
+  easypaisa: { title: string; number: string };
   sliders: { img: string; link: string }[];
   seo_title: string;
   seo_description: string;
+  /** Order notifications. Recipients and switches live here; API credentials stay in server env vars. */
+  notify_email_enabled: boolean;
+  notify_email_to: string;
+  notify_whatsapp_enabled: boolean;
+  notify_whatsapp_to: string;
 };
 
 const DEFAULTS: Settings = {
   store_name: 'Khaddar Virsa', top_bar_text: [], sale_title: 'Sale', sale_color: '#B70000',
   sale_enabled: true, sale_headline: '', sale_text: '', sale_banner: '', sale_ends_at: '', menu_pages: [],
   shipping_charges: 0, free_shipping_over: 0, contact: { address: [], email: [], phone: [] }, whatsapp_number: '',
-  social: [], bank_details: [], bank_note: '', sliders: [], seo_title: 'Khaddar Virsa', seo_description: '',
+  social: [], bank_details: [], bank_note: '', easypaisa: { title: '', number: '' }, sliders: [], seo_title: 'Khaddar Virsa', seo_description: '',
+  // Email on by default: that is what the shop did before these switches existed. WhatsApp needs an approved template first.
+  notify_email_enabled: true, notify_email_to: '', notify_whatsapp_enabled: false, notify_whatsapp_to: '',
 };
 
 // cache(): one settings read per request, however many components ask for it.

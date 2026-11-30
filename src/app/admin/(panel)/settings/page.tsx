@@ -1,7 +1,8 @@
+import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
 import { requirePermission } from '@/lib/auth';
 import { saveStoreSettings } from '../../actions';
-import { Area, Card, Field, H1, Notice, Save, type SP } from '../ui';
+import { Area, BTN, Card, Field, H1, Notice, Save, type SP } from '../ui';
 
 export const metadata = { title: 'Settings & SEO' };
 
@@ -10,7 +11,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
   const s = (await getSettings());
   return (
     <>
-      <H1>Settings &amp; SEO</H1>
+      <H1>
+        Settings &amp; SEO
+        <Link href="/admin/settings/notifications" className={BTN}>Order notifications</Link>
+      </H1>
       <Notice sp={await searchParams} />
       <form action={saveStoreSettings}>
         <Card title="Store">
@@ -35,12 +39,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
           <div className="mt-3"><Area label="Social links — one per line: icon | label | URL" name="social" defaultValue={s.social.map((x) => `${x.key} | ${x.name} | ${x.link}`).join('\n')}
             hint="Icons: facebook, instagram, youtube, tiktok, twitter, linkedin." /></div>
         </Card>
-        <Card title="Bank transfer">
+        <Card title="Bank transfer & Easypaisa">
           <div className="grid gap-3">
             <Area label="Accounts — one per line: bank | account title | account number | IBAN" name="bank_details"
               defaultValue={s.bank_details.map((b) => `${b.bank} | ${b.account_title} | ${b.account_number} | ${b.iban}`).join('\n')}
               hint="Shown at checkout and on the order page when the customer picks bank transfer." />
-            <Area label="Note for bank transfer customers" name="bank_note" rows={2} defaultValue={s.bank_note} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Easypaisa account title" name="easypaisa_title" defaultValue={s.easypaisa.title} placeholder="Muhammad Rameez" />
+              <Field label="Easypaisa mobile number" name="easypaisa_number" defaultValue={s.easypaisa.number} placeholder="03XXXXXXXXX"
+                hint="Leave empty to hide Easypaisa at checkout." />
+            </div>
+            <Area label="Note for bank transfer / Easypaisa customers" name="bank_note" rows={2} defaultValue={s.bank_note} />
           </div>
         </Card>
         <Card title="Search engines (homepage)">

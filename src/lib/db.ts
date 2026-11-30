@@ -106,6 +106,17 @@ CREATE TABLE IF NOT EXISTS team_audit_logs (
   ip_address TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS notification_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_number TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  status TEXT NOT NULL,
+  recipient TEXT,
+  detail TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (order_number, channel)
+);
+CREATE INDEX IF NOT EXISTS idx_notification_log_created ON notification_log(created_at);
 CREATE INDEX IF NOT EXISTS idx_team_members_email ON team_members(email);
 CREATE INDEX IF NOT EXISTS idx_team_members_status ON team_members(status);
 CREATE INDEX IF NOT EXISTS idx_team_invitations_token ON team_invitations(token_hash);

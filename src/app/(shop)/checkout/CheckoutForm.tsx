@@ -50,7 +50,7 @@ function Stepper({ value, onChange }: { value: number; onChange: (v: number) => 
   );
 }
 
-export default function CheckoutForm({ bank, bankNote, buyNow }: { bank: Settings['bank_details']; bankNote: string; buyNow: boolean }) {
+export default function CheckoutForm({ bank, bankNote, easypaisa, buyNow }: { bank: Settings['bank_details']; bankNote: string; easypaisa: Settings['easypaisa']; buyNow: boolean }) {
   const t = useT();
   const cart = useCart();
   const router = useRouter();
@@ -153,12 +153,19 @@ export default function CheckoutForm({ bank, bankNote, buyNow }: { bank: Setting
           <div className="space-y-3" role="radiogroup" aria-label={t('Payment method')}>
             <PayOption value="cod" current={payment} onPick={setPayment} title={t('Cash on Delivery')} note={t('Pay in cash when your parcel arrives')} icon="/brand/cod.svg" />
             {bank.length > 0 && <PayOption value="bank" current={payment} onPick={setPayment} title={t('Direct Bank Transfer')} note={t('Transfer to our account before dispatch')} icon="/brand/bank.svg" />}
+            {easypaisa.number && <PayOption value="easypaisa" current={payment} onPick={setPayment} title={t('Easypaisa')} note={t('Send to our Easypaisa account before dispatch')} icon="/brand/easypaisa.svg" />}
           </div>
           {payment === 'bank' && (
             <div className="space-y-3 rounded-xl border border-dashed border-gold/50 bg-soft p-4 text-[15px] leading-6">
               {bank.map((b) => (
                 <p key={b.account_number}><strong className="text-ink">{b.bank}</strong><br />{t('Title')}: {b.account_title}<br />{t('Account')}: {b.account_number}<br />IBAN: {b.iban}</p>
               ))}
+              {bankNote && <p className="text-sale">{bankNote}</p>}
+            </div>
+          )}
+          {payment === 'easypaisa' && (
+            <div className="space-y-3 rounded-xl border border-dashed border-gold/50 bg-soft p-4 text-[15px] leading-6">
+              <p><strong className="text-ink">{t('Easypaisa')}</strong><br />{t('Title')}: {easypaisa.title}<br />{t('Account')}: <span className="select-all">{easypaisa.number}</span></p>
               {bankNote && <p className="text-sale">{bankNote}</p>}
             </div>
           )}

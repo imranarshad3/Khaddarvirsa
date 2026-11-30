@@ -54,6 +54,8 @@ async function runTests() {
   });
   assert.equal(invRes.ok, true, 'Invitation creation should succeed');
   if (!invRes.ok) return;
+  // No RESEND_API_KEY in tests, so the caller must be told the mail was NOT sent (the panel then shows the copy link).
+  assert.equal(invRes.emailed, false, 'emailed must report real delivery, not an assumption');
   const rawToken = invRes.rawToken;
   assert(rawToken, 'Raw token must be returned upon creation');
 
@@ -210,6 +212,8 @@ async function runTests() {
   assert.equal(resendRes.ok, true);
   if (resendRes.ok) {
     assert.notEqual(resendRes.rawToken, pending2.rawToken, 'Resent token must be freshly generated');
+    assert.equal(resendRes.emailed, false, 'Resend must report real delivery');
+    assert.equal(resendRes.email, 'pending_dup@test.local', 'Resend must return the recipient for the panel banner');
   }
 
   // 8. Staff cannot access restricted admin permissions

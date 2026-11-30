@@ -381,7 +381,11 @@ export default function TeamClientSection({
               </button>
             </div>
 
-            <form action={inviteTeamMember} className="mt-5 space-y-5">
+            <form
+              action={inviteTeamMember}
+              onSubmit={() => setShowInviteModal(false)}
+              className="mt-5 space-y-5"
+            >
               <div>
                 <label className="label" htmlFor="inv-email">
                   Email Address *

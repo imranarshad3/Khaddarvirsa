@@ -412,4 +412,5 @@ Admin panel map (mention these paths exactly; they become links):
 /admin/homepage – homepage slides · /admin/sale – sale page and banner
 /admin/pages – info pages and menu
 /admin/settings – store name, top bar, shipping, contact, WhatsApp, social, bank details, SEO
-Order notifications need RESEND_API_KEY and CALLMEBOT_APIKEY in the Vercel project settings.`;
+/admin/settings/notifications – new-order email and WhatsApp alerts: recipient, on/off, test buttons, delivery log
+Order notifications need RESEND_API_KEY (email) and WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID + an approved WHATSAPP_TEMPLATE_NAME (WhatsApp) in the Vercel project settings.`;

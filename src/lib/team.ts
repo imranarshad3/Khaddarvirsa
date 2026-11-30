@@ -103,7 +103,8 @@ export async function listAuditLogs(limit = 100): Promise<TeamAuditLog[]> {
 
 /* ---------------- Email Dispatch ---------------- */
 
-export async function sendInvitationEmail(email: string, role: string, rawToken: string) {
+/** Returns true when the invite was actually handed to Resend; false when no mail provider is configured (the link is logged instead). */
+export async function sendInvitationEmail(email: string, role: string, rawToken: string): Promise<boolean> {
   const s = await getSettings();
   const inviteUrl = `${siteUrl()}/admin/invitation/${rawToken}`;
   const storeName = s.store_name || 'Khaddar Virsa';
@@ -125,27 +126,27 @@ export async function sendInvitationEmail(email: string, role: string, rawToken:
     `${storeName} Management`,
   ].join('\n');
 
-  if (process.env.RESEND_API_KEY) {
-    const fromEmail = process.env.ORDER_EMAIL_FROM || `${storeName} <onboarding@resend.dev>`;
-    try {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ from: fromEmail, to: email, subject, text }),
-      });
-      if (!res.ok) {
-        console.error('Resend team invite failed:', res.status, await res.text());
-      }
-    } catch (e) {
-      console.error('sendInvitationEmail network error:', e);
-    }
-  } else {
-    // In dev / unconfigured environments:
+  if (!process.env.RESEND_API_KEY) {
+    // In dev / unconfigured environments the admin copies the link out of the panel instead.
     console.info(`[TEAM INVITE] To: ${email} | Role: ${role} | URL: ${inviteUrl}`);
+    return false;
   }
+  const fromEmail = process.env.RESEND_FROM_EMAIL || process.env.ORDER_EMAIL_FROM || `${storeName} <onboarding@resend.dev>`;
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: fromEmail, to: email, subject, text }),
+    });
+    if (res.ok) return true;
+    console.error('Resend team invite failed:', res.status, await res.text());
+  } catch (e) {
+    console.error('sendInvitationEmail network error:', e);
+  }
+  return false;
 }
 
 /* ---------------- Invitation Management ---------------- */
@@ -173,7 +174,7 @@ export async function createInvitation(opts: {
   actorId: string | number;
   actorEmail: string;
   clientIp?: string;
-}): Promise<{ ok: true; invitation: TeamInvitation; rawToken: string } | { ok: false; error: string }> {
+}): Promise<{ ok: true; invitation: TeamInvitation; rawToken: string; emailed: boolean } | { ok: false; error: string }> {
   const email = opts.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: 'Please enter a valid email address.' };
@@ -216,7 +217,7 @@ export async function createInvitation(opts: {
     ipAddress: opts.clientIp,
   });
 
-  await sendInvitationEmail(email, opts.role, raw);
+  const emailed = await sendInvitationEmail(email, opts.role, raw);
 
   const invitation: TeamInvitation = {
     id: res.lastInsertRowid,
@@ -230,13 +231,13 @@ export async function createInvitation(opts: {
     updated_at: new Date().toISOString(),
   };
 
-  return { ok: true, invitation, rawToken: raw };
+  return { ok: true, invitation, rawToken: raw, emailed };
 }
 
 export async function resendInvitation(
   invitationId: number,
   opts: { actorId: string | number; actorEmail: string; clientIp?: string }
-): Promise<{ ok: true; rawToken: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; rawToken: string; emailed: boolean; email: string } | { ok: false; error: string }> {
   const inv = (await db()
     .prepare('SELECT * FROM team_invitations WHERE id = ?')
     .get(invitationId)) as (Omit<TeamInvitation, 'permissions'> & { permissions: string }) | undefined;
@@ -260,8 +261,8 @@ export async function resendInvitation(
     ipAddress: opts.clientIp,
   });
 
-  await sendInvitationEmail(inv.email, inv.role, raw);
-  return { ok: true, rawToken: raw };
+  const emailed = await sendInvitationEmail(inv.email, inv.role, raw);
+  return { ok: true, rawToken: raw, emailed, email: inv.email };
 }
 
 export async function revokeInvitation(
@@ -283,6 +284,30 @@ export async function revokeInvitation(
     actorId: opts.actorId,
     actorEmail: opts.actorEmail,
     action: 'invite_revoked',
+    targetEmail: inv.email,
+    details: { invitationId },
+    ipAddress: opts.clientIp,
+  });
+
+  return { ok: true };
+}
+
+export async function deleteInvitation(
+  invitationId: number,
+  opts: { actorId: string | number; actorEmail: string; clientIp?: string }
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const inv = (await db()
+    .prepare('SELECT email, status FROM team_invitations WHERE id = ?')
+    .get(invitationId)) as { email: string; status: string } | undefined;
+
+  if (!inv) return { ok: false, error: 'Invitation not found.' };
+
+  await db().prepare('DELETE FROM team_invitations WHERE id = ?').run(invitationId);
+
+  await logTeamAction({
+    actorId: opts.actorId,
+    actorEmail: opts.actorEmail,
+    action: 'invite_deleted',
     targetEmail: inv.email,
     details: { invitationId },
     ipAddress: opts.clientIp,
@@ -449,14 +474,19 @@ export async function updateMemberRole(
 export async function setMemberStatus(
   memberId: number,
   status: 'active' | 'suspended',
-  opts: { actorId: string | number; actorEmail: string; clientIp?: string }
+  opts: { actorId: string | number; actorEmail: string; actorRole?: Role; clientIp?: string }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const member = await getTeamMemberById(memberId);
   if (!member) return { ok: false, error: 'Member not found.' };
 
-  // Safety check: Cannot suspend owner
-  if (member.role === 'owner' && status === 'suspended') {
-    return { ok: false, error: 'Store owners cannot be suspended.' };
+  // Cannot suspend yourself
+  if (opts.actorId && String(opts.actorId) === String(member.id) && status === 'suspended') {
+    return { ok: false, error: 'You cannot revoke access for your own account.' };
+  }
+
+  // Non-owners cannot suspend an owner
+  if (member.role === 'owner' && opts.actorRole !== 'owner' && status === 'suspended') {
+    return { ok: false, error: 'Only the SuperAdmin / Store Owner can revoke access for an owner.' };
   }
 
   await db()
@@ -466,9 +496,9 @@ export async function setMemberStatus(
   await logTeamAction({
     actorId: opts.actorId,
     actorEmail: opts.actorEmail,
-    action: status === 'suspended' ? 'member_suspended' : 'member_reactivated',
+    action: status === 'suspended' ? 'access_revoked' : 'access_restored',
     targetEmail: member.email,
-    details: { memberId, status },
+    details: { memberId, status, actorRole: opts.actorRole },
     ipAddress: opts.clientIp,
   });
 
@@ -477,14 +507,19 @@ export async function setMemberStatus(
 
 export async function deleteMember(
   memberId: number,
-  opts: { actorId: string | number; actorEmail: string; clientIp?: string }
+  opts: { actorId: string | number; actorEmail: string; actorRole?: Role; clientIp?: string }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const member = await getTeamMemberById(memberId);
   if (!member) return { ok: false, error: 'Member not found.' };
 
-  // Safety check: Cannot delete an owner
-  if (member.role === 'owner') {
-    return { ok: false, error: 'Store owners cannot be removed.' };
+  // Cannot delete yourself
+  if (opts.actorId && String(opts.actorId) === String(member.id)) {
+    return { ok: false, error: 'You cannot remove your own account.' };
+  }
+
+  // Non-owners cannot delete an owner
+  if (member.role === 'owner' && opts.actorRole !== 'owner') {
+    return { ok: false, error: 'Only the SuperAdmin / Store Owner can remove an owner.' };
   }
 
   await db().prepare('DELETE FROM team_members WHERE id = ?').run(memberId);
@@ -492,9 +527,9 @@ export async function deleteMember(
   await logTeamAction({
     actorId: opts.actorId,
     actorEmail: opts.actorEmail,
-    action: 'member_deleted',
+    action: 'member_removed',
     targetEmail: member.email,
-    details: { memberId, name: member.name, role: member.role },
+    details: { memberId, name: member.name, role: member.role, actorRole: opts.actorRole },
     ipAddress: opts.clientIp,
   });
 
@@ -535,6 +570,9 @@ export async function authenticateTeamMember(
     },
   };
 }
+
+/** Where the one-time invitation link is handed to the next page render (see stashInviteLink in admin/actions). */
+export const INVITE_COOKIE = 'kk_invite_link';
 
 /* ---------------- Password Reset ---------------- */
 
@@ -640,7 +678,7 @@ export async function sendPasswordReset(email: string) {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: process.env.ORDER_EMAIL_FROM || `${storeName} <onboarding@resend.dev>`,
+        from: process.env.RESEND_FROM_EMAIL || process.env.ORDER_EMAIL_FROM || `${storeName} <onboarding@resend.dev>`,
         to: row.email,
         subject: `Reset your ${storeName} Studio password`,
         text,

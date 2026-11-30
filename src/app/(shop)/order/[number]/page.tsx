@@ -97,6 +97,18 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
             </div>
           )}
 
+          {o.payment_method === 'easypaisa' && !cancelled && s.easypaisa.number && (
+            <div className={`${card} border-gold/40 bg-gold/5`}>
+              <p className={eyebrow}>{t('Easypaisa')}</p>
+              <p className="mt-2 text-[15px] text-body">{t('Please transfer')} <strong className="text-ink">{rs(o.total)}</strong> {t('and use')} <strong className="text-ink">{o.number}</strong> {t('as the reference.')}</p>
+              <dl className="mt-4 grid grid-cols-[110px_1fr] gap-y-1 rounded-2xl border border-line bg-white p-4 text-[14px]">
+                <dt className="text-muted">{t('Title')}</dt><dd className="text-ink">{s.easypaisa.title}</dd>
+                <dt className="text-muted">{t('Account')}</dt><dd className="select-all break-all font-semibold text-ink">{s.easypaisa.number}</dd>
+              </dl>
+              {s.bank_note && <p className="mt-3 text-[14px] text-muted">{s.bank_note}</p>}
+            </div>
+          )}
+
           <div className={card}>
             <p className={eyebrow}>{t('Delivery')}</p>
             <div className="mt-4 grid gap-4 text-[14px] sm:grid-cols-2">
