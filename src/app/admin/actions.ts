@@ -2,13 +2,13 @@
 // Every action re-checks the admin session on the server: the panel layout check alone does not protect actions.
 import { redirect } from 'next/navigation';
 import { db, tx } from '@/lib/db';
-import { endSession, requirePermission, startMemberSession } from '@/lib/auth';
+import { endSession, loginThrottled, recordLoginFailure, requirePermission, startMemberSession } from '@/lib/auth';
 import { saveImage } from '@/lib/uploads';
 import { getSettings, saveSettings, type Settings } from '@/lib/settings';
 import { applyOrderUpdate } from '@/lib/orders';
 import { parseCsv } from '@/lib/csv';
 import { slugify } from '@/lib/slug';
-import { clientIp } from '@/lib/rateLimit';
+import { clientIp, hit } from '@/lib/rateLimit';
 import {
   createInvitation,
   resendInvitation,
@@ -18,6 +18,8 @@ import {
   deleteMember,
   acceptInvitation,
   authenticateTeamMember,
+  resetPasswordWithToken,
+  sendPasswordReset,
 } from '@/lib/team';
 import type { Role } from '@/lib/rbac';
 
@@ -32,6 +34,15 @@ function fail(path: string, msg: string): never {
   redirect(`${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(msg)}`);
 }
 function isUnique(e: unknown) { return e instanceof Error && /UNIQUE/.test(e.message); }
+function isNextRedirect(e: unknown): boolean {
+  return Boolean(
+    e &&
+    typeof e === 'object' &&
+    'digest' in e &&
+    typeof (e as { digest: unknown }).digest === 'string' &&
+    (e as { digest: string }).digest.startsWith('NEXT_REDIRECT')
+  );
+}
 
 export async function logout() {
   await endSession();
@@ -370,125 +381,163 @@ export async function duplicateProduct(form: FormData) {
 /* ---------------- team management ---------------- */
 
 export async function inviteTeamMember(form: FormData) {
-  const actor = await requirePermission('team.invite');
-  const email = str(form, 'email');
-  const role = str(form, 'role') as Role;
-  const permissions = form.getAll('permissions').map(String);
   const back = '/admin/team';
+  try {
+    const actor = await requirePermission('team.invite');
+    const email = str(form, 'email');
+    const role = str(form, 'role') as Role;
+    const permissions = form.getAll('permissions').map(String);
 
-  if (!email) fail(back, 'Email address is required.');
-  if (!['owner', 'admin', 'manager', 'staff', 'custom'].includes(role)) fail(back, 'Invalid role selected.');
+    if (!email) fail(back, 'Email address is required.');
+    if (!['owner', 'admin', 'manager', 'staff', 'custom'].includes(role)) fail(back, 'Invalid role selected.');
 
-  // Security check: only owners can invite another owner
-  if (role === 'owner' && actor.role !== 'owner') {
-    fail(back, 'Only store owners can invite another owner.');
+    // Security check: only owners can invite another owner
+    if (role === 'owner' && actor.role !== 'owner') {
+      fail(back, 'Only store owners can invite another owner.');
+    }
+
+    const ip = await clientIp();
+    const res = await createInvitation({
+      email,
+      role,
+      permissions,
+      actorId: actor.id,
+      actorEmail: actor.email,
+      clientIp: ip,
+    });
+
+    if (!res.ok) fail(back, res.error);
+    redirect(`/admin/team?saved=1&token=${res.rawToken}&inviteEmail=${encodeURIComponent(email)}`);
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    console.error('inviteTeamMember failed:', err);
+    fail(back, err instanceof Error ? err.message : 'Failed to send invitation. Please try again.');
   }
-
-  const ip = await clientIp();
-  const res = await createInvitation({
-    email,
-    role,
-    permissions,
-    actorId: actor.id,
-    actorEmail: actor.email,
-    clientIp: ip,
-  });
-
-  if (!res.ok) fail(back, res.error);
-  redirect(`/admin/team?saved=1&token=${res.rawToken}&inviteEmail=${encodeURIComponent(email)}`);
 }
 
 export async function resendInvitationAction(form: FormData) {
-  const actor = await requirePermission('team.invite');
-  const id = int(form, 'id');
-  if (!id) fail('/admin/team', 'Invitation ID required.');
-  const ip = await clientIp();
-  const res = await resendInvitation(id, {
-    actorId: actor.id,
-    actorEmail: actor.email,
-    clientIp: ip,
-  });
-  if (!res.ok) fail('/admin/team', res.error);
-  redirect(`/admin/team?saved=1&token=${res.rawToken}`);
+  const back = '/admin/team';
+  try {
+    const actor = await requirePermission('team.invite');
+    const id = int(form, 'id');
+    if (!id) fail(back, 'Invitation ID required.');
+    const ip = await clientIp();
+    const res = await resendInvitation(id, {
+      actorId: actor.id,
+      actorEmail: actor.email,
+      clientIp: ip,
+    });
+    if (!res.ok) fail(back, res.error);
+    redirect(`/admin/team?saved=1&token=${res.rawToken}`);
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    console.error('resendInvitationAction failed:', err);
+    fail(back, err instanceof Error ? err.message : 'Failed to resend invitation.');
+  }
 }
 
 export async function revokeInvitationAction(form: FormData) {
-  const actor = await requirePermission('team.manage');
-  const id = int(form, 'id');
-  if (!id) fail('/admin/team', 'Invitation ID required.');
-  const ip = await clientIp();
-  const res = await revokeInvitation(id, {
-    actorId: actor.id,
-    actorEmail: actor.email,
-    clientIp: ip,
-  });
-  if (!res.ok) fail('/admin/team', res.error);
-  redirect('/admin/team?saved=1');
+  const back = '/admin/team';
+  try {
+    const actor = await requirePermission('team.manage');
+    const id = int(form, 'id');
+    if (!id) fail(back, 'Invitation ID required.');
+    const ip = await clientIp();
+    const res = await revokeInvitation(id, {
+      actorId: actor.id,
+      actorEmail: actor.email,
+      clientIp: ip,
+    });
+    if (!res.ok) fail(back, res.error);
+    redirect('/admin/team?saved=1');
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    console.error('revokeInvitationAction failed:', err);
+    fail(back, err instanceof Error ? err.message : 'Failed to revoke invitation.');
+  }
 }
 
 export async function updateMemberRoleAction(form: FormData) {
-  const actor = await requirePermission('team.manage');
-  const id = int(form, 'id');
-  const role = str(form, 'role') as Role;
-  const permissions = form.getAll('permissions').map(String);
   const back = '/admin/team';
+  try {
+    const actor = await requirePermission('team.manage');
+    const id = int(form, 'id');
+    const role = str(form, 'role') as Role;
+    const permissions = form.getAll('permissions').map(String);
 
-  if (!id) fail(back, 'Member ID required.');
-  if (!['owner', 'admin', 'manager', 'staff', 'custom'].includes(role)) fail(back, 'Invalid role.');
+    if (!id) fail(back, 'Member ID required.');
+    if (!['owner', 'admin', 'manager', 'staff', 'custom'].includes(role)) fail(back, 'Invalid role.');
 
-  // Security check: non-owners cannot promote someone to owner or modify an owner
-  if (role === 'owner' && actor.role !== 'owner') {
-    fail(back, 'Only owners can assign the owner role.');
+    // Security check: non-owners cannot promote someone to owner or modify an owner
+    if (role === 'owner' && actor.role !== 'owner') {
+      fail(back, 'Only owners can assign the owner role.');
+    }
+
+    const ip = await clientIp();
+    const res = await updateMemberRole(id, {
+      role,
+      permissions,
+      actorId: actor.id,
+      actorEmail: actor.email,
+      clientIp: ip,
+    });
+
+    if (!res.ok) fail(back, res.error);
+    redirect('/admin/team?saved=1');
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    console.error('updateMemberRoleAction failed:', err);
+    fail(back, err instanceof Error ? err.message : 'Failed to update member role.');
   }
-
-  const ip = await clientIp();
-  const res = await updateMemberRole(id, {
-    role,
-    permissions,
-    actorId: actor.id,
-    actorEmail: actor.email,
-    clientIp: ip,
-  });
-
-  if (!res.ok) fail(back, res.error);
-  redirect('/admin/team?saved=1');
 }
 
 export async function toggleMemberStatusAction(form: FormData) {
-  const actor = await requirePermission('team.manage');
-  const id = int(form, 'id');
-  const status = str(form, 'status') as 'active' | 'suspended';
   const back = '/admin/team';
+  try {
+    const actor = await requirePermission('team.manage');
+    const id = int(form, 'id');
+    const status = str(form, 'status') as 'active' | 'suspended';
 
-  if (!id) fail(back, 'Member ID required.');
-  if (status !== 'active' && status !== 'suspended') fail(back, 'Invalid status.');
+    if (!id) fail(back, 'Member ID required.');
+    if (status !== 'active' && status !== 'suspended') fail(back, 'Invalid status.');
 
-  const ip = await clientIp();
-  const res = await setMemberStatus(id, status, {
-    actorId: actor.id,
-    actorEmail: actor.email,
-    clientIp: ip,
-  });
+    const ip = await clientIp();
+    const res = await setMemberStatus(id, status, {
+      actorId: actor.id,
+      actorEmail: actor.email,
+      clientIp: ip,
+    });
 
-  if (!res.ok) fail(back, res.error);
-  redirect('/admin/team?saved=1');
+    if (!res.ok) fail(back, res.error);
+    redirect('/admin/team?saved=1');
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    console.error('toggleMemberStatusAction failed:', err);
+    fail(back, err instanceof Error ? err.message : 'Failed to update member status.');
+  }
 }
 
 export async function deleteMemberAction(form: FormData) {
-  const actor = await requirePermission('team.manage');
-  const id = int(form, 'id');
   const back = '/admin/team';
-  if (!id) fail(back, 'Member ID required.');
+  try {
+    const actor = await requirePermission('team.manage');
+    const id = int(form, 'id');
+    if (!id) fail(back, 'Member ID required.');
 
-  const ip = await clientIp();
-  const res = await deleteMember(id, {
-    actorId: actor.id,
-    actorEmail: actor.email,
-    clientIp: ip,
-  });
+    const ip = await clientIp();
+    const res = await deleteMember(id, {
+      actorId: actor.id,
+      actorEmail: actor.email,
+      clientIp: ip,
+    });
 
-  if (!res.ok) fail(back, res.error);
-  redirect('/admin/team?saved=1');
+    if (!res.ok) fail(back, res.error);
+    redirect('/admin/team?saved=1');
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    console.error('deleteMemberAction failed:', err);
+    fail(back, err instanceof Error ? err.message : 'Failed to delete member.');
+  }
 }
 
 export async function acceptInvitationAction(form: FormData) {
@@ -498,28 +547,70 @@ export async function acceptInvitationAction(form: FormData) {
   const confirm = str(form, 'confirm_password');
   const back = `/admin/invitation/${token}`;
 
-  if (!token) fail('/admin/login', 'Invitation token is missing.');
-  if (!name || name.length < 2) fail(back, 'Please enter your full name.');
-  if (!password || password.length < 8) fail(back, 'Password must be at least 8 characters long.');
-  if (password !== confirm) fail(back, 'Passwords do not match.');
+  try {
+    if (!token) fail('/admin/login', 'Invitation token is missing.');
+    if (!name || name.length < 2) fail(back, 'Please enter your full name.');
+    if (!password || password.length < 8) fail(back, 'Password must be at least 8 characters long.');
+    if (password !== confirm) fail(back, 'Passwords do not match.');
 
-  const ip = await clientIp();
-  const res = await acceptInvitation(token, { name, password, clientIp: ip });
-  if (!res.ok) fail(back, res.error);
+    const ip = await clientIp();
+    const res = await acceptInvitation(token, { name, password, clientIp: ip });
+    if (!res.ok) fail(back, res.error);
 
-  // Automatically start member session upon accepting invitation
-  await startMemberSession(res.member.id);
-  redirect('/admin?welcome=1');
+    // Automatically start member session upon accepting invitation
+    await startMemberSession(res.member.id);
+    redirect('/admin?welcome=1');
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    console.error('acceptInvitationAction failed:', err);
+    fail(back, err instanceof Error ? err.message : 'Failed to accept invitation. Please try again.');
+  }
 }
 
 export async function teamMemberLogin(form: FormData) {
   const email = str(form, 'email');
   const password = str(form, 'password');
-  const back = '/admin/login?tab=email';
+  // Keeps the typed email in the form when sign-in fails.
+  const back = `/admin/login?email=${encodeURIComponent(email)}`;
 
   if (!email || !password) fail(back, 'Email and password are required.');
 
+  const ip = await clientIp();
+  if (await loginThrottled(ip)) fail(back, 'Too many attempts. Try again in 15 minutes.');
+
   const res = await authenticateTeamMember(email, password);
+  if (!res.ok) {
+    await recordLoginFailure(ip);
+    fail(back, res.error);
+  }
+
+  await startMemberSession(res.member.id);
+  redirect('/admin');
+}
+
+export async function requestPasswordReset(form: FormData) {
+  const email = str(form, 'email');
+  if (!email) fail('/admin/forgot-password', 'Enter the email address you sign in with.');
+
+  const ip = await clientIp();
+  // 5 reset emails per hour per IP, so the form cannot be used to flood an inbox.
+  if ((await hit(`reset:${ip}`, 60 * 60)) > 5) fail('/admin/forgot-password', 'Too many reset requests. Try again in an hour.');
+
+  await sendPasswordReset(email);
+  // Always the same answer, whether or not the address belongs to a team member.
+  redirect('/admin/forgot-password?sent=1');
+}
+
+export async function resetPasswordAction(form: FormData) {
+  const token = str(form, 'token');
+  const password = str(form, 'password');
+  const confirm = str(form, 'confirm_password');
+  const back = `/admin/reset-password/${token}`;
+
+  if (!token) fail('/admin/forgot-password', 'This reset link is incomplete. Request a new one.');
+  if (password !== confirm) fail(back, 'The two passwords do not match.');
+
+  const res = await resetPasswordWithToken(token, password, { clientIp: await clientIp() });
   if (!res.ok) fail(back, res.error);
 
   await startMemberSession(res.member.id);

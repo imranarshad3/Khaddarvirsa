@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { db } from './db';
 import {
   acceptInvitation,
+  passwordResetToken,
+  resetPasswordWithToken,
+  verifyPasswordResetToken,
   authenticateTeamMember,
   createInvitation,
   deleteMember,
@@ -14,6 +17,8 @@ import {
   updateMemberRole,
 } from './team';
 import { hasPermissionRule } from './rbac';
+
+process.env.SESSION_SECRET ||= 'x'.repeat(40); // reset links are signed with it; read at call time
 
 type DbRow = Record<string, unknown>;
 
@@ -61,6 +66,24 @@ async function runTests() {
   assert.equal(storedInv.email, 'staff1@test.local');
   assert.equal(storedInv.status, 'pending');
   assert.notEqual(storedInv.token_hash, rawToken, 'Stored token must NOT be raw token');
+
+  // 1b. Store Owner with actorId 0 (Store Password / Clerk login) can invite without foreign key error
+  console.log('Test 1b: Store Owner with actorId: 0 can invite...');
+  const ownerInvRes = await createInvitation({
+    email: 'staff_from_owner@test.local',
+    role: 'staff',
+    permissions: ['products.view'],
+    actorId: 0,
+    actorEmail: 'owner@khaddarvirsa.store',
+    clientIp: '127.0.0.1',
+  });
+  assert.equal(ownerInvRes.ok, true, 'Invitation by store owner (actorId 0) must succeed');
+  if (ownerInvRes.ok) {
+    const ownerStoredInv = (await d
+      .prepare('SELECT invited_by FROM team_invitations WHERE email = ?')
+      .get('staff_from_owner@test.local')) as DbRow | undefined;
+    assert.equal(ownerStoredInv?.invited_by, null, 'invited_by must be null when invited by store owner');
+  }
 
   // 2. Audit log was recorded
   console.log('Test 2: Audit log was recorded...');
@@ -262,12 +285,33 @@ async function runTests() {
   });
   assert.equal(demoteOwner.ok, false, 'Cannot demote the last remaining owner');
 
+  // 13. Password reset links
+  console.log('Test 13: Password reset links...');
+  const resetRow = (await d
+    .prepare('SELECT id, password_hash FROM team_members WHERE id = ?')
+    .get(owner.id as number)) as { id: number; password_hash: string | null };
+
+  const goodToken = passwordResetToken(resetRow);
+  assert.equal((await verifyPasswordResetToken(goodToken))?.id, resetRow.id, 'A fresh link must resolve to its member');
+  assert.equal(await verifyPasswordResetToken(goodToken.slice(0, -1) + 'z'), null, 'A tampered signature must fail');
+  assert.equal(await verifyPasswordResetToken(passwordResetToken(resetRow, -60)), null, 'An expired link must fail');
+  assert.equal(await verifyPasswordResetToken('999999.9999999999.nope'), null, 'An unknown member must fail');
+
+  const tooShort = await resetPasswordWithToken(goodToken, 'short');
+  assert.equal(tooShort.ok, false, 'Passwords under 8 characters must be rejected');
+
+  const done = await resetPasswordWithToken(goodToken, 'BrandNewPass456!');
+  assert.equal(done.ok, true, 'A valid link must set the new password');
+  assert.equal((await authenticateTeamMember(owner.email as string, 'BrandNewPass456!')).ok, true, 'New password must work');
+  assert.equal((await authenticateTeamMember(owner.email as string, 'OwnerSecret123!')).ok, false, 'Old password must stop working');
+  assert.equal(await verifyPasswordResetToken(goodToken), null, 'A used link must not work twice');
+
   // Clean test records
   await d.prepare("DELETE FROM team_audit_logs WHERE target_email LIKE '%@test.local'").run();
   await d.prepare("DELETE FROM team_invitations WHERE email LIKE '%@test.local'").run();
   await d.prepare("DELETE FROM team_members WHERE email LIKE '%@test.local'").run();
 
-  console.log('--- All 12 Team Management Integration & Security Tests Passed (100% OK) ---');
+  console.log('--- All 13 Team Management Integration & Security Tests Passed (100% OK) ---');
 }
 
 runTests().catch((e) => {

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ClerkProvider, useAuth, useClerk, useSignIn } from '@clerk/react';
+import PasswordField from './PasswordField';
 import { loginButton, loginInput, loginLabel } from './styles';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -92,10 +93,7 @@ function Form() {
         <label htmlFor="email" className={loginLabel}>Email</label>
         <input id="email" type="email" required autoFocus autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={loginInput} />
       </div>
-      <div>
-        <label htmlFor="pw" className={loginLabel}>Password</label>
-        <input id="pw" name="password" type="password" required autoComplete="current-password" className={loginInput} />
-      </div>
+      <PasswordField label="Password" />
       {err}
       <button disabled={busy} className={loginButton}>{busy ? 'Signing in…' : 'Sign in'}</button>
       <p className="text-center"><button type="button" onClick={sendEmailCode} disabled={busy} className={linkBtn}>Email me a sign-in code instead</button></p>

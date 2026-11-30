@@ -196,7 +196,11 @@ export async function createInvitation(opts: {
   const perms = JSON.stringify(opts.permissions || []);
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 19);
 
-  const actorNumId = typeof opts.actorId === 'number' ? opts.actorId : null;
+  // Store owner has id 0 (not in team_members); foreign key requires existing member id or NULL
+  const actorNumId =
+    typeof opts.actorId === 'number' && Number.isInteger(opts.actorId) && opts.actorId > 0
+      ? opts.actorId
+      : null;
 
   const res = await db()
     .prepare(`INSERT INTO team_invitations (email, role, permissions, token_hash, status, invited_by, expires_at)
@@ -344,8 +348,9 @@ export async function acceptInvitation(
     }
 
     const pwHash = hashPassword(password);
+    const inviterId = inv.invited_by && inv.invited_by > 0 ? inv.invited_by : null;
     const ins = await d.prepare(`INSERT INTO team_members (name, email, password_hash, role, permissions, status, invited_by)
-      VALUES (?, ?, ?, ?, ?, 'active', ?)`).run(name, inv.email, pwHash, inv.role, inv.permissions, inv.invited_by);
+      VALUES (?, ?, ?, ?, ?, 'active', ?)`).run(name, inv.email, pwHash, inv.role, inv.permissions, inviterId);
 
     await d.prepare("UPDATE team_invitations SET status = 'accepted', updated_at = datetime('now') WHERE id = ?").run(inv.id);
 
@@ -529,4 +534,120 @@ export async function authenticateTeamMember(
       last_active_at: new Date().toISOString(),
     },
   };
+}
+
+/* ---------------- Password Reset ---------------- */
+
+const RESET_TTL = 60 * 60; // reset links are valid for 1 hour
+
+function sessionSecret() {
+  const s = process.env.SESSION_SECRET;
+  if (!s || s.length < 32) throw new Error('SESSION_SECRET (32+ characters) is required for password resets.');
+  return s;
+}
+
+// Stateless reset links: the signature covers the member's current password hash, so a link stops working
+// the moment the password changes (i.e. after one use) and no extra table is needed.
+const resetSig = (id: number, exp: number, passwordHash: string) =>
+  crypto.createHmac('sha256', sessionSecret()).update(`reset:${id}:${exp}:${passwordHash}`).digest('base64url');
+
+export function passwordResetToken(member: { id: number; password_hash: string | null }, ttlSec = RESET_TTL) {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec;
+  return `${member.id}.${exp}.${resetSig(member.id, exp, member.password_hash ?? '')}`;
+}
+
+/** The member a reset link belongs to, or null when the link is wrong, expired, already used, or the account is suspended. */
+export async function verifyPasswordResetToken(token: string): Promise<{ id: number; name: string; email: string } | null> {
+  const [idStr, expStr, sig] = String(token || '').split('.');
+  const id = Number(idStr);
+  const exp = Number(expStr);
+  if (!Number.isInteger(id) || id <= 0 || !Number.isFinite(exp) || !sig) return null;
+  if (exp <= Date.now() / 1000) return null;
+
+  const row = (await db()
+    .prepare('SELECT id, name, email, password_hash, status FROM team_members WHERE id = ?')
+    .get(id)) as { id: number; name: string; email: string; password_hash: string | null; status: string } | undefined;
+  if (!row || row.status === 'suspended') return null;
+
+  const want = Buffer.from(resetSig(row.id, exp, row.password_hash ?? ''));
+  const got = Buffer.from(sig);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+  return { id: row.id, name: row.name, email: row.email };
+}
+
+/** Sets a new password from a reset link. Returns the member so the caller can sign them straight in. */
+export async function resetPasswordWithToken(
+  token: string,
+  password: string,
+  opts: { clientIp?: string } = {}
+): Promise<{ ok: true; member: { id: number; name: string; email: string } } | { ok: false; error: string }> {
+  if (!password || password.length < 8) return { ok: false, error: 'Password must be at least 8 characters long.' };
+  const member = await verifyPasswordResetToken(token);
+  if (!member) return { ok: false, error: 'This reset link is invalid, expired, or has already been used.' };
+
+  await db()
+    .prepare("UPDATE team_members SET password_hash = ?, updated_at = datetime('now') WHERE id = ?")
+    .run(hashPassword(password), member.id);
+
+  await logTeamAction({
+    actorId: String(member.id),
+    actorEmail: member.email,
+    action: 'password_reset',
+    targetEmail: member.email,
+    details: { memberId: member.id },
+    ipAddress: opts.clientIp,
+  });
+
+  return { ok: true, member };
+}
+
+/**
+ * Emails a reset link when the address belongs to an active team member.
+ * Always resolves without saying whether the address exists, so the public page cannot be used to probe for accounts.
+ */
+export async function sendPasswordReset(email: string) {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return;
+  const row = (await db()
+    .prepare('SELECT id, email, password_hash, status FROM team_members WHERE email = ?')
+    .get(clean)) as { id: number; email: string; password_hash: string | null; status: string } | undefined;
+  if (!row || row.status === 'suspended') return;
+
+  const url = `${siteUrl()}/admin/reset-password/${passwordResetToken(row)}`;
+  const storeName = (await getSettings()).store_name || 'Khaddar Virsa';
+  const text = [
+    'Salam,',
+    '',
+    `Someone asked to reset the password for your ${storeName} Studio account.`,
+    '',
+    'Open this link to choose a new password:',
+    url,
+    '',
+    'The link works once and expires in 1 hour.',
+    '',
+    'If this was not you, you can ignore this email — your password stays unchanged.',
+    '',
+    'Warm regards,',
+    `${storeName} Management`,
+  ].join('\n');
+
+  if (!process.env.RESEND_API_KEY) {
+    console.info(`[PASSWORD RESET] To: ${row.email} | URL: ${url}`);
+    return;
+  }
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: process.env.ORDER_EMAIL_FROM || `${storeName} <onboarding@resend.dev>`,
+        to: row.email,
+        subject: `Reset your ${storeName} Studio password`,
+        text,
+      }),
+    });
+    if (!res.ok) console.error('Resend password reset failed:', res.status, await res.text());
+  } catch (e) {
+    console.error('sendPasswordReset network error:', e);
+  }
 }
