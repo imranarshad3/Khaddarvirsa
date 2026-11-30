@@ -66,6 +66,27 @@ export async function saveSettings(patch: Partial<Settings>) {
   });
 }
 
+/**
+ * Admin -> Homepage rows, written as "title | text" lines. Blank rows are dropped and each field is
+ * capped, so one long paste cannot wreck the hero or the perks strip.
+ */
+export const homeTextRows = (rows: string[][], titleMax = 120, textMax = 240) =>
+  rows
+    .filter((r) => (r[0] || '').trim())
+    .slice(0, 8)
+    .map((r) => ({ title: r[0].trim().slice(0, titleMax), text: (r[1] || '').trim().slice(0, textMax) }));
+
+/** Admin -> Homepage photo rows, written as "url | focus%". An empty or unreadable focus means the centre. */
+export const homePhotoRows = (rows: string[][]) =>
+  rows
+    .filter((r) => (r[0] || '').trim())
+    .slice(0, 8)
+    .map((r) => {
+      const raw = (r[1] || '').trim();
+      const n = Math.round(Number(raw));
+      return { img: r[0].trim(), focus: raw && Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50 };
+    });
+
 export const whatsappLink = (n: string) => `https://wa.me/${n.replace(/\D/g, '').replace(/^0/, '92')}`;
 
 export function siteUrl() {

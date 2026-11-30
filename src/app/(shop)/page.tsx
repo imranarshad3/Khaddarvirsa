@@ -62,8 +62,8 @@ export default async function HomePage() {
 
       <section aria-label={t('Why shop with us')} className="border-y border-line bg-paper">
         <ul className="container-kk grid grid-cols-2 gap-y-6 py-8 lg:grid-cols-4">
-          {perks.map(([pt, d]) => (
-            <li key={pt} className="px-3 text-center">
+          {perks.map(([pt, d], i) => (
+            <li key={i} className="px-3 text-center">
               <p className="font-display text-[19px] text-ink">{pt}</p>
               <p className="mt-1 text-[14px]">{d}</p>
             </li>

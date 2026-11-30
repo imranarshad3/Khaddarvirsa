@@ -33,6 +33,11 @@ export default async function Homepage({ searchParams }: { searchParams: SP }) {
       </Card>
       <Card title="Homepage text">
         <form action={saveHomepageContent} className="grid gap-3">
+          {sliders.length > 0 && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+              Slider images are set above, so the homepage shows the slider instead of these headlines and hero photos. Remove the slides to use this text.
+            </p>
+          )}
           <Area label="Hero headlines — one per line: headline | smaller text under it" name="home_hero" rows={5}
             defaultValue={s.home_hero.map((h) => `${h.title} | ${h.text}`).join('\n')}
             hint="Used on the big rotating banners when no slider images are set. Leave empty to keep the built-in wording (which is also shown in Urdu)." />

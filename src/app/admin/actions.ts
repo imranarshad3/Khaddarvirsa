@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { db, tx } from '@/lib/db';
 import { endSession, loginThrottled, recordLoginFailure, requirePermission, startMemberSession } from '@/lib/auth';
 import { saveImage } from '@/lib/uploads';
-import { getSettings, saveSettings, type Settings } from '@/lib/settings';
+import { getSettings, homePhotoRows, homeTextRows, saveSettings, type Settings } from '@/lib/settings';
 import { applyOrderUpdate, normalizePhone } from '@/lib/orders';
 import { parseCsv } from '@/lib/csv';
 import { slugify } from '@/lib/slug';
@@ -358,16 +358,16 @@ export async function saveHomepage(form: FormData) {
 /** Homepage copy and hero photos. Separate from the slider form so saving one cannot wipe the other. */
 export async function saveHomepageContent(form: FormData) {
   await requirePermission('settings.manage');
-  const pairs = (k: string) => pipes(form, k).filter((p) => p[0]).map(([title, text = '']) => ({ title, text }));
-  const home_hero_photos = pipes(form, 'home_hero_photos').filter((p) => p[0]).map(([img, focus = '']) => ({
-    img, focus: Math.min(100, Math.max(0, Math.round(Number(focus)) || 50)),
-  }));
+  const home_hero_photos = homePhotoRows(pipes(form, 'home_hero_photos'));
   let added: string | null = null;
   try { added = await saveImage(form.get('new_hero_photo')); } catch (e) { fail('/admin/homepage', (e as Error).message); }
   if (added) home_hero_photos.push({ img: added, focus: 50 });
   await saveSettings({
-    home_hero: pairs('home_hero'), home_perks: pairs('home_perks'),
-    home_craft_title: str(form, 'home_craft_title'), home_craft_text: str(form, 'home_craft_text'), home_hero_photos,
+    home_hero: homeTextRows(pipes(form, 'home_hero')),
+    home_perks: homeTextRows(pipes(form, 'home_perks'), 60, 120),
+    home_craft_title: str(form, 'home_craft_title').slice(0, 120),
+    home_craft_text: str(form, 'home_craft_text').slice(0, 2000),
+    home_hero_photos,
   });
   redirect('/admin/homepage?saved=1');
 }
