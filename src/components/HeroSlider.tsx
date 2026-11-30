@@ -2,6 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 
+// Where admin uploads land: data/uploads in development, the linked Vercel Blob store in production.
+// Only these go through the image optimiser, because only these hosts are allowed in next.config.
+const UPLOADED = /^\/|^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i;
+
 /** Full-width hero: admin slides on a scroll-snap track, so a swipe on a phone and the arrows do the same thing. */
 export default function HeroSlider({ slides }: { slides: { img: string; link: string }[] }) {
   const [i, setI] = useState(0);
@@ -34,7 +38,7 @@ export default function HeroSlider({ slides }: { slides: { img: string; link: st
           // slide was a 2 MB PNG); a pasted off-site URL is not allowed through it, so that stays a plain img.
           // Every slide loads at once: a lazy one is still off to the side when the slider moves to it, and
           // would arrive blank.
-          const img = s.img.startsWith('/')
+          const img = UPLOADED.test(s.img)
             ? <Image src={s.img} alt={`Slide ${k + 1}`} fill sizes="100vw" priority={k === 0} loading={k === 0 ? undefined : 'eager'} className="object-cover object-top" />
             : <img src={s.img} alt={`Slide ${k + 1}`} className="absolute inset-0 h-full w-full object-cover object-top" />;
           return (
