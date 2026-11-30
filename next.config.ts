@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
         destination: '/return-policy',
         permanent: true,
       },
+      {
+        // The price-named winter collections were folded into one; keep their old links and search results working.
+        source: '/product-category/winter-collection-:price(1850|2800|3000)',
+        destination: '/product-category/winter-collection',
+        permanent: true,
+      },
     ];
   },
   async headers() {

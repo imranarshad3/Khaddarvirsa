@@ -52,3 +52,6 @@ next-env.d.ts
 # audit script output (regenerate with scripts/e2e_audit.mjs or audit_runner.py)
 /scripts/audit_output.json
 /scripts/e2e_audit_report.json
+
+# undo dump from scripts/merge_winter_collections.mjs
+/data/winter_undo.json
