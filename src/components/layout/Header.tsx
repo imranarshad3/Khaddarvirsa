@@ -11,24 +11,11 @@ import { CartButton } from '@/components/cart/CartDrawer';
 import WishlistLink from './WishlistLink';
 import NavLink from './NavLink';
 import HeaderShell from './HeaderShell';
+import AnnouncementBar from './AnnouncementBar';
 
 const langBtn = 'flex h-11 items-center rounded-full px-3 text-[14px] font-semibold text-ink transition-colors hover:bg-soft hover:text-gold-dark';
 
 export type NavItem = { name: string; alias: string; subs: { name: string; alias: string }[] };
-
-export function AnnouncementBar({ texts }: { texts: string[] }) {
-  if (!texts.length) return null;
-  // Folds away once the visitor scrolls, leaving a slimmer sticky header.
-  return (
-    <div className="grid grid-rows-[1fr] bg-ink transition-[grid-template-rows] duration-300 group-data-[scrolled]/hdr:grid-rows-[0fr]">
-      <div className="overflow-hidden">
-        <p className="flex items-center justify-center px-3 py-2 text-center text-[11px] font-medium uppercase tracking-[0.28em] text-sand">
-          {texts.map((t, i) => <span key={i} className={i > 0 ? 'hidden items-center sm:inline-flex' : 'inline-flex items-center'}>{i > 0 && <span aria-hidden className="mx-5 inline-block h-1 w-1 rotate-45 bg-gold" />}{t}</span>)}
-        </p>
-      </div>
-    </div>
-  );
-}
 
 export function Wordmark({ name, small = false }: { name: string; small?: boolean }) {
   // Phones get the one-row logo without the tagline, which would be too small to read.
@@ -79,6 +66,7 @@ export default async function Header() {
           {/* Small gold diamonds sit between the items. */}
           <ul className="container-kk flex flex-wrap items-center justify-center gap-x-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-sand [&>li+li]:before:mr-6 [&>li+li]:before:inline-block [&>li+li]:before:h-1 [&>li+li]:before:w-1 [&>li+li]:before:rotate-45 [&>li+li]:before:bg-gold [&>li+li]:before:align-middle [&>li+li]:before:content-[''] lg:gap-x-9 lg:[&>li+li]:before:mr-9">
             <li><NavLink href="/">{t('Home')}</NavLink></li>
+            <li><NavLink href="/collection">{t('All products')}</NavLink></li>
             {nav.map((c) => (
               <li key={c.alias} className="group relative">
                 <NavLink href={`/main-category/${c.alias}`} also={c.subs.map((x) => `/product-category/${x.alias}`)}>

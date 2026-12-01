@@ -69,17 +69,25 @@ export async function categorySections(categoryId: number) {
   };
 }
 
-export type Sort = 'price-asc' | 'latest' | 'price-desc' | 'discount';
+export type Sort = 'price-asc' | 'latest' | 'price-desc' | 'discount' | 'a-z';
 const SORTS: Record<Sort, string> = {
   'price-asc': PREMIUM_FIRST,
   latest: 'p.in_stock DESC, p.id DESC',
   'price-desc': `p.in_stock DESC, ${PRICE} DESC, p.id DESC`,
   discount: `p.in_stock DESC, (1.0 - ${PRICE} * 1.0 / p.price) DESC`,
+  // The colour is in the code ("ASW-52 Navy Blue"), so it sorts after the title to keep one design together.
+  'a-z': 'p.in_stock DESC, p.title COLLATE NOCASE, IFNULL(p.code, \'\') COLLATE NOCASE, p.id',
 };
 
 export async function subCategoryProducts(subId: number, sort: Sort = 'price-asc', inStockOnly = false) {
   return (await db().prepare(`${PRODUCT_SELECT} WHERE p.sub_category_id = ? AND p.hidden = 0 ${inStockOnly ? 'AND p.in_stock = 1' : ''}
     ORDER BY ${SORTS[sort] ?? PREMIUM_FIRST}`).all(subId)) as ProductRow[];
+}
+
+/** The whole catalogue on one page, with no category split: the /collection listing. */
+export async function allProducts(sort: Sort = 'a-z', inStockOnly = false) {
+  return (await db().prepare(`${PRODUCT_SELECT} WHERE p.hidden = 0 ${inStockOnly ? 'AND p.in_stock = 1' : ''}
+    ORDER BY ${SORTS[sort] ?? SORTS['a-z']}`).all()) as ProductRow[];
 }
 
 export async function productByAlias(alias: string) {
@@ -102,19 +110,31 @@ export async function bundleItems(bundleId: number) {
 
 /**
  * Splits a product description into the three things the page shows: "Fabric: Khaddar" lines become the
- * details table (that is where the meterage goes), lines starting with a bullet become a list, the rest
- * is prose. The key is kept short so an ordinary sentence with a colon in it stays prose.
+ * details table (that is where the cutting, length and width go), other bulleted lines become a list, the
+ * rest is prose. The key is kept short so an ordinary sentence with a colon in it stays prose.
  */
-const SPEC = /^([^:]{2,28}):[ \t]*(\S.*)$/;
+const SPEC = /^([^:]{2,28})[ \t]*:[ \t]*(\S.*)$/;
+const BULLET = /^[\u2022\u2023\u25e6\u00b7\u00ad\-*]+[ \t]*/;
+/** "Length: 7 Meters & Width: 1 Yard" is two details; "Fabric: Wash & Wear" is one. Only split when the right half is itself a detail. */
+function splitSpecs(line: string): string[] {
+  const at = line.search(/[ \t]+[&|][ \t]+/);
+  if (at < 0) return [line];
+  const right = line.slice(at).replace(/^[ \t]+[&|][ \t]+/, '');
+  return SPEC.test(right) ? [line.slice(0, at), ...splitSpecs(right)] : [line];
+}
 export function descriptionParts(description: string) {
-  const lines = description.split('\n').map((l) => l.trim()).filter(Boolean);
-  const bullet = (l: string) => /^[\u2022\-*]/.test(l);
-  const rest = lines.filter((l) => !bullet(l));
-  return {
-    prose: rest.filter((l) => !SPEC.test(l)),
-    specs: rest.map((l) => l.match(SPEC)).filter((m): m is RegExpMatchArray => Boolean(m)).map((m) => [m[1].trim(), m[2].trim()] as [string, string]),
-    bullets: lines.filter(bullet).map((l) => l.replace(/^[\u2022\-*]\s*/, '')),
-  };
+  const prose: string[] = [];
+  const specs: [string, string][] = [];
+  const bullets: string[] = [];
+  for (const line of description.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const body = line.replace(BULLET, '');
+    const parts = splitSpecs(body).map((p) => p.match(SPEC));
+    // A "Length: 7 Meters" line is a detail wherever the shop owner wrote it, bulleted or not.
+    if (parts.every((m) => m)) parts.forEach((m) => specs.push([m![1].trim(), m![2].trim()]));
+    else if (BULLET.test(line)) bullets.push(body);
+    else prose.push(body);
+  }
+  return { prose, specs, bullets };
 }
 
 /** The pieces an admin picked for a bundle: real ids only, no duplicates, never the bundle itself. */

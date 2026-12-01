@@ -215,6 +215,13 @@ export async function bulkProducts(form: FormData) {
     // MAX(1, ...) so a big discount can never price a product at zero or below.
     await db().prepare(`UPDATE products SET sale_price = MAX(1, CAST(ROUND(price * (100 - ?) / 100.0) AS INTEGER)), on_sale = 1, updated_at = datetime('now') WHERE id IN (${marks})`).run(pct, ...ids);
   }
+  else if (op === 'description') {
+    // Every piece of one article shares its fabric, cutting and width, so the details are written once here
+    // rather than retyped on each colour.
+    const text = str(form, 'bulk_text');
+    if (!text) fail(back, 'Type the description in the box below the action, then apply.');
+    await db().prepare(`UPDATE products SET description = ?, updated_at = datetime('now') WHERE id IN (${marks})`).run(text.slice(0, 4000), ...ids);
+  }
   else if (BULK[op]) await db().prepare(`UPDATE products SET ${BULK[op]}, updated_at = datetime('now') WHERE id IN (${marks})`).run(...ids);
   else fail(back, 'Unknown action.');
   redirect(`${back}${back.includes('?') ? '&' : '?'}saved=1`);
@@ -413,6 +420,29 @@ export async function deletePage(form: FormData) {
   await db().prepare('DELETE FROM pages WHERE slug = ?').run(slug);
   await saveSettings({ menu_pages: (await getSettings()).menu_pages.filter((x) => x !== slug) });
   redirect('/admin/pages?saved=1');
+}
+
+/**
+ * A review the shop really received off-site — WhatsApp, a phone call, in the shop — typed in by an admin
+ * and shown straight away, because the admin is the one vouching for it. "Where it came from" takes the
+ * place of the order number a customer review carries, so every shown review still records its source.
+ */
+export async function addReview(form: FormData) {
+  await requirePermission('products.edit');
+  const productId = int(form, 'product_id');
+  const rating = int(form, 'rating');
+  const name = str(form, 'name');
+  const source = str(form, 'order_number');
+  if (!productId || !name || !source) fail('/admin/reviews', 'Pick a product, and fill in the customer name and where the review came from.');
+  if (rating === null || rating < 1 || rating > 5) fail('/admin/reviews', 'Choose a rating of 1 to 5 stars.');
+  try {
+    await db().prepare('INSERT INTO reviews (product_id, order_number, name, rating, body, approved) VALUES (?,?,?,?,?,1)')
+      .run(productId, source, name, rating, str(form, 'body').slice(0, 2000));
+  } catch (e) {
+    if (isUnique(e)) fail('/admin/reviews', `A review for this piece from “${source}” is already recorded.`);
+    throw e;
+  }
+  redirect('/admin/reviews?saved=Review added. It is live on the product page.');
 }
 
 // Reviews are content about a product, so whoever may edit products may moderate them; no new permission.

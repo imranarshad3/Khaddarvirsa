@@ -3,10 +3,10 @@ import { useT } from '@/components/i18n/LangProvider';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ChevronDown } from '@/components/icons';
 
-const SORTS = [['price-asc', 'Price: low to high'], ['latest', 'Newest'], ['price-desc', 'Price: high to low'], ['discount', 'Biggest discount']];
+const SORTS = [['price-asc', 'Price: low to high'], ['a-z', 'Name: A to Z'], ['latest', 'Newest'], ['price-desc', 'Price: high to low'], ['discount', 'Biggest discount']];
 
 /** Sorting dropdown + availability filter (FilterSidebar/SortingDropdown). State lives in the URL so results are shareable. */
-export default function FilterBar({ count, sort, inStockOnly }: { count: number; sort: string; inStockOnly: boolean }) {
+export default function FilterBar({ count, sort, inStockOnly, defaultSort = 'price-asc' }: { count: number; sort: string; inStockOnly: boolean; /** Left out of the URL, because the page already sorts this way. */ defaultSort?: string }) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -29,7 +29,7 @@ export default function FilterBar({ count, sort, inStockOnly }: { count: number;
         <label className="col-span-2 flex items-center gap-3 border-t border-line pt-3 sm:border-0 sm:pt-0">
           <span className="text-[12px] font-semibold uppercase tracking-[0.18em] text-muted">{t('Sort')}</span>
           <span className="relative flex-1 sm:flex-none">
-            <select value={sort} onChange={(e) => set('sort', e.target.value === 'price-asc' ? null : e.target.value)}
+            <select value={sort} onChange={(e) => set('sort', e.target.value === defaultSort ? null : e.target.value)}
               className="w-full cursor-pointer appearance-none rounded-full border border-line bg-cream py-1.5 pl-4 pr-9 text-[14px] text-ink transition-colors hover:border-gold focus:border-gold focus:outline-none">
               {SORTS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
             </select>

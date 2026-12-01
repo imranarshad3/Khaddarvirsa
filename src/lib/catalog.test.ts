@@ -30,4 +30,22 @@ assert.deepEqual(descriptionParts(''), { prose: [], specs: [], bullets: [] }, 'a
 assert.deepEqual(descriptionParts('Fabric:   Khaddar  ').specs, [['Fabric', 'Khaddar']], 'extra spacing is trimmed');
 assert.deepEqual(descriptionParts('Fabric:').specs, [], 'a key with nothing after it is not a details row');
 
+// Real catalogue descriptions write the cutting as a bulleted "Length: 4 Meters" line, sometimes two to a line.
+const real = descriptionParts([
+  'Premium Khaddi by Kamalia Khaddar, a combination of elegance and simplicity.',
+  '• Perfect for summer season',
+  '•\tFabric: Premium Wash & Wear',
+  '• Length: 4.25 Meters',
+  'Length : 7 Meters & Width: 1 Yard',
+  'Measurement: 7 Meters | Width: 36 Inches',
+  '• Comes in branded box packaging',
+].join('\n'));
+assert.deepEqual(real.specs, [
+  ['Fabric', 'Premium Wash & Wear'], ['Length', '4.25 Meters'],
+  ['Length', '7 Meters'], ['Width', '1 Yard'], ['Measurement', '7 Meters'], ['Width', '36 Inches'],
+], 'a bulleted detail is still a detail, and two details on one line become two rows');
+assert.deepEqual(real.bullets, ['Perfect for summer season', 'Comes in branded box packaging'], 'bullets without a key stay bullets');
+assert.equal(real.prose.length, 1, 'only the opening paragraph stays prose');
+assert.deepEqual(descriptionParts('Fabric: Wash & Wear').specs, [['Fabric', 'Wash & Wear']], 'an "&" inside a value is not a second detail');
+
 console.log('catalog ok');

@@ -60,6 +60,7 @@ export default function MobileNavigation({ nav, sale, pages, whatsapp }: { nav: 
               <p className="mb-1 mt-6 text-[11px] font-semibold uppercase tracking-[0.28em] text-muted">{t('Shop')}</p>
               <ul className="divide-y divide-line/80 border-y border-line/80">
                 <li className="flex"><Link href="/" className={row('/')}>{dash('/')}{t('Home')}</Link></li>
+                <li className="flex"><Link href="/collection" className={row('/collection')}>{dash('/collection')}{t('All products')}</Link></li>
                 {nav.map((c) => {
                   const href = `/main-category/${c.alias}`;
                   const isOpen = expanded === c.alias;

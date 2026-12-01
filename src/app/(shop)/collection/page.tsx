@@ -1,0 +1,37 @@
+import { T } from '@/components/i18n/LangProvider';
+import type { Metadata } from 'next';
+import { allProducts, type Sort } from '@/lib/catalog';
+import { getSettings, siteUrl } from '@/lib/settings';
+import PageBanner, { JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
+import { ProductGrid } from '@/components/product/ProductCard';
+import FilterBar from '@/components/product/FilterBar';
+
+const CRUMBS = [{ name: 'All products', href: '/collection' }];
+
+export async function generateMetadata(): Promise<Metadata> {
+  const s = (await getSettings());
+  return {
+    title: 'All products A to Z',
+    description: `Every khaddar suit, shawl and wash & wear piece at ${s.store_name} on one page, A to Z. Cash on Delivery across Pakistan.`,
+    alternates: { canonical: '/collection' },
+  };
+}
+
+/** The whole catalogue on one page, A to Z, with no category sections to click through. */
+export default async function CollectionPage({ searchParams }: { searchParams: Promise<{ sort?: string; stock?: string }> }) {
+  const { sort = 'a-z', stock } = await searchParams;
+  const s = (await getSettings());
+  const products = (await allProducts(sort as Sort, stock === 'in'));
+  return (
+    <>
+      <JsonLd data={breadcrumbJsonLd(siteUrl(), CRUMBS)} />
+      <PageBanner title="All products" crumbs={CRUMBS} subtitle="Every piece we sell on one page, A to Z." />
+      <div className="container-kk mt-6">
+        <FilterBar count={products.length} sort={sort} inStockOnly={stock === 'in'} defaultSort="a-z" />
+        {products.length
+          ? <ProductGrid products={products} sale={{ title: s.sale_title, color: s.sale_color }} eager={4} />
+          : <p className="py-10 text-center"><T>No products found.</T></p>}
+      </div>
+    </>
+  );
+}

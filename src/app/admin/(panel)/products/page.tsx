@@ -145,9 +145,12 @@ export default async function Products({ searchParams }: { searchParams: SP }) {
                   <option value="sale_off">Remove from sale page</option>
                   <option value="sale_pct">Set sale price: % off →</option>
                   <option value="sale_clear">Clear sale price (back to full price)</option>
+                  <option value="description">Set description ↓</option>
                   <option value="delete">Delete permanently</option>
                 </select>
                 <input type="number" name="bulk_pct" min={1} max={90} step={1} placeholder="% off" aria-label="Discount percent, used by the &quot;% off&quot; action" className="field w-[86px]" />
+                <textarea name="bulk_text" rows={2} placeholder={'Description, used by "Set description".\nOne point per line — a line like "Length: 7 Meters" becomes a details row.'}
+                  aria-label="Description, used by the &quot;Set description&quot; action" className="field w-full basis-full sm:w-[420px] sm:basis-auto" />
                 <ConfirmButton message="Apply this action to all ticked products? (Delete cannot be undone.)" formAction={bulkProducts} formNoValidate className={BTN}>Apply</ConfirmButton>
               </span>
             </div>

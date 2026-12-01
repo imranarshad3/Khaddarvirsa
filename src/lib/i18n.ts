@@ -34,7 +34,7 @@ export const UR: Record<string, string> = {
   'Add to wishlist': 'پسندیدہ میں شامل کریں', 'Opening checkout…': 'چیک آؤٹ کھل رہا ہے…', 'Buy it Now': 'ابھی خریدیں', 'Buy Now': 'ابھی خریدیں', 'Added': 'شامل ہو گیا',
   'Add more': 'مزید ڈالیں', 'Add to Cart': 'کارٹ میں ڈالیں', 'Quantity': 'تعداد', 'Decrease quantity': 'تعداد کم کریں', 'Increase quantity': 'تعداد بڑھائیں', 'In bag': 'بیگ میں',
   'piece': 'پیس', 'pieces': 'پیس', 'In stock only': 'صرف دستیاب', 'Sort': 'ترتیب', 'Price: low to high': 'قیمت: کم سے زیادہ', 'Newest': 'نئے', 'Price: high to low': 'قیمت: زیادہ سے کم',
-  'Biggest discount': 'سب سے زیادہ رعایت', 'Code': 'کوڈ', 'Save': 'بچت', 'In stock, ready to ship': 'دستیاب، بھیجنے کے لیے تیار', 'Out of stock': 'دستیاب نہیں',
+  'Biggest discount': 'سب سے زیادہ رعایت', 'Name: A to Z': 'نام: الف سے ی', 'All products': 'تمام مصنوعات', 'Every piece we sell on one page, A to Z.': 'ہماری تمام مصنوعات ایک صفحے پر، الف سے ی۔', 'Code': 'کوڈ', 'Save': 'بچت', 'In stock, ready to ship': 'دستیاب، بھیجنے کے لیے تیار', 'Out of stock': 'دستیاب نہیں',
   'Currently unavailable': 'فی الحال دستیاب نہیں', 'Cash on Delivery across Pakistan': 'پورے پاکستان میں کیش آن ڈیلیوری', 'Free delivery on this piece': 'اس پیس پر مفت ڈیلیوری',
   'Free delivery on orders above': 'اس سے زیادہ کے آرڈر پر مفت ڈیلیوری:', 'Delivery': 'ڈیلیوری', 'Delivered to your door': 'آپ کے دروازے تک', 'Description': 'تفصیل',
   'Related Products': 'ملتی جلتی مصنوعات', 'No products found.': 'کوئی پروڈکٹ نہیں ملی۔', 'No products in this category yet.': 'اس کیٹیگری میں ابھی کوئی پروڈکٹ نہیں۔',

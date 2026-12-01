@@ -21,7 +21,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: SP 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Store name" name="store_name" defaultValue={s.store_name} />
             <Field label="WhatsApp number" name="whatsapp_number" defaultValue={s.whatsapp_number} placeholder="03XXXXXXXXX" />
-            <div className="sm:col-span-2"><Area label="Announcement bar — one message per line (they rotate)" name="top_bar_text" rows={3} defaultValue={s.top_bar_text.join('\n')} /></div>
+            <div className="sm:col-span-2"><Area label="Top bulletin — one message per line, e.g. “FLAT 50% OFF”. Several take turns on phones." name="top_bar_text" rows={3} defaultValue={s.top_bar_text.join('\n')} /></div>
           </div>
         </Card>
         <Card title="Delivery">
