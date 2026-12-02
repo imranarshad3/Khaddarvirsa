@@ -13,6 +13,8 @@ export type Settings = {
   sale_text: string;
   sale_banner: string;
   sale_ends_at: string;
+  /** Show the headline and countdown as a deal strip above the header on every page. */
+  sale_bar: boolean;
   /** Slugs of Admin → Pages entries linked from the menus, in order. */
   menu_pages: string[];
   shipping_charges: number;
@@ -42,7 +44,7 @@ export type Settings = {
 
 const DEFAULTS: Settings = {
   store_name: 'Khaddar Virsa', top_bar_text: [], sale_title: 'Sale', sale_color: '#B70000',
-  sale_enabled: true, sale_headline: '', sale_text: '', sale_banner: '', sale_ends_at: '', menu_pages: [],
+  sale_enabled: true, sale_headline: '', sale_text: '', sale_banner: '', sale_ends_at: '', sale_bar: false, menu_pages: [],
   shipping_charges: 0, free_shipping_over: 0, contact: { address: [], email: [], phone: [] }, whatsapp_number: '',
   social: [], bank_details: [], bank_note: '', easypaisa: { title: '', number: '' }, sliders: [],
   home_hero: [], home_perks: [], home_craft_title: '', home_craft_text: '', home_hero_photos: [],

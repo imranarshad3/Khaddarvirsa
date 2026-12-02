@@ -42,6 +42,8 @@ export default async function SalePage({ searchParams }: { searchParams: SP }) {
                 <input type="hidden" name="sale_banner" value={s.sale_banner} />
               </div>
             </div>
+            <Check label="Show this headline and countdown at the top of every page" name="sale_bar" defaultChecked={s.sale_bar}
+              hint="The deal strip uses the sale colour above and links to the sale page. Needs a headline and an end time." />
             {s.sale_banner && (
               <div className="flex items-center gap-4">
                 <img src={s.sale_banner} alt="Current sale banner" className="h-20 w-40 rounded-lg object-cover" />

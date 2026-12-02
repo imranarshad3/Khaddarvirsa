@@ -12,6 +12,7 @@ import WishlistLink from './WishlistLink';
 import NavLink from './NavLink';
 import HeaderShell from './HeaderShell';
 import AnnouncementBar from './AnnouncementBar';
+import DealBar from './DealBar';
 
 const langBtn = 'flex h-11 items-center rounded-full px-3 text-[14px] font-semibold text-ink transition-colors hover:bg-soft hover:text-gold-dark';
 
@@ -41,9 +42,12 @@ export default async function Header() {
   const quick = (await navigation()).map((c) => ({ name: c.name, href: `/main-category/${c.alias}` }));
   if (s.sale_enabled) quick.unshift({ name: s.sale_title, href: '/today-sale' });
   const nav: NavItem[] = (await navigation()).map((c) => ({ name: c.name, alias: c.alias, subs: c.subs.map((x) => ({ name: x.name, alias: x.alias })) }));
+  // Checked per request (the layout is force-dynamic), so the bar disappears by itself when the deal ends.
+  const dealOn = s.sale_bar && !!s.sale_headline && new Date(s.sale_ends_at).getTime() > Date.now();
 
   return (
     <HeaderShell>
+      {dealOn && <DealBar text={s.sale_headline} endsAt={s.sale_ends_at} color={s.sale_color} />}
       <AnnouncementBar texts={s.top_bar_text} />
       <div className="border-b border-line bg-paper/90 backdrop-blur-md transition-shadow duration-300 group-data-[scrolled]/hdr:shadow-[0_12px_32px_-20px_rgba(53,34,24,.45)]">
         {/* Desktop */}

@@ -2,10 +2,12 @@ import { T } from '@/components/i18n/LangProvider';
 import Link from 'next/link';
 import { imageUrl, type ProductRow } from '@/lib/catalog';
 import { discountPercent, unitPrice } from '@/lib/pricing';
+import { textOn } from '@/lib/color';
 import { AddToBag, BuyNow, WishlistButton } from './CartButtons';
 
 export function SaleBadge({ title, color }: { title: string; color: string }) {
-  return <span className="px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-white sm:px-3 sm:text-[10px] sm:tracking-[0.2em]" style={{ background: color }}>{title}</span>;
+  // Same colour as the deal bar, so a light sale colour must not leave white text on it.
+  return <span className="px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] sm:px-3 sm:text-[10px] sm:tracking-[0.2em]" style={{ background: color, color: textOn(color) }}>{title}</span>;
 }
 
 export function DiscountBadge({ percent }: { percent: number }) {

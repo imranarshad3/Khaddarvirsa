@@ -363,6 +363,7 @@ export async function saveSalePage(form: FormData) {
     sale_text: str(form, 'sale_text').slice(0, 400),
     sale_banner: banner,
     sale_ends_at: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(ends) ? `${ends}:00+05:00` : '',
+    sale_bar: !!form.get('sale_bar'),
   });
   redirect('/admin/sale?saved=1');
 }
