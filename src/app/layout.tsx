@@ -24,6 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { siteName: s.store_name, type: "website", locale: "en_PK", images: [{ url: "/brand/og-default.jpg", width: 1200, height: 630, alt: s.store_name }] },
     twitter: { card: "summary_large_image" },
     formatDetection: { telephone: false },
+    // Meta Business domain verification — must be server-rendered in <head>, Meta's crawler ignores JS-injected tags.
+    verification: { other: { "facebook-domain-verification": "h8khx711hdw2eccfq46j965gijuftz" } },
   };
 }
 
