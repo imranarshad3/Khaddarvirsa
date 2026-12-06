@@ -1,6 +1,7 @@
 // What an admin picked for a bundle must never include the bundle itself (which would loop on its own page).
 import assert from 'node:assert/strict';
-import { bundleChoice, descriptionParts } from './catalog';
+import { bundleChoice, descriptionParts, productMetaDescription, productMetaTitle, type ProductRow } from './catalog';
+import { truncateMeta } from './seo';
 
 // The product list posts strings; a bundle being edited is id 7.
 assert.deepEqual(bundleChoice(['3', '5'], 7), [3, 5], 'picked pieces are kept in order');
@@ -47,5 +48,30 @@ assert.deepEqual(real.specs, [
 assert.deepEqual(real.bullets, ['Perfect for summer season', 'Comes in branded box packaging'], 'bullets without a key stay bullets');
 assert.equal(real.prose.length, 1, 'only the opening paragraph stays prose');
 assert.deepEqual(descriptionParts('Fabric: Wash & Wear').specs, [['Fabric', 'Wash & Wear']], 'an "&" inside a value is not a second detail');
+
+// SEO: the product meta description must be a full sentence, never the first bullet fragment.
+const kk626: ProductRow = {
+  id: 1, sub_category_id: 1, alias: 'cotton-khaddi-kk-626', title: 'Cotton Khaddi', description: [
+    '• 100% Cotton Made', '• High Quality Khaddar', '• Free Shipping & Allowed to open parcel',
+    'Fabric: 100% Cotton Khaddar', 'Length: 7 Meters', 'Width: 33 Inches',
+  ].join('\n'), price: 3400, sale_price: 1699, img: 'kk-626.jpg', code: 'KK-626', in_stock: 1, stock: null,
+  on_sale: 1, youtube_link: null, hidden: 0, premium: 1, meta_title: null, meta_description: null,
+  created_at: '2026-12-02', updated_at: '2026-12-02', sub_name: 'Cotton Khaddi', sub_alias: 'cotton-khaddi',
+  cat_name: 'Cotton Khaddi', cat_alias: 'cotton-khaddi',
+};
+assert.equal(productMetaDescription(kk626, 1699, 'Khaddar Virsa'),
+  'Buy Cotton Khaddi KK-626 — men\'s unstitched khaddar suit in 100% Cotton Khaddar, 7 Meters. Rs 1,699 at Khaddar Virsa. Cash on Delivery across Pakistan.',
+  'KK-626 gets fabric, length, real price and COD instead of "• 100% Cotton Made"');
+assert.ok(productMetaDescription(kk626, 1699, 'Khaddar Virsa').length <= 160, 'meta description fits the 160-character cap');
+assert.equal(productMetaTitle(kk626), 'Cotton Khaddi KK-626 — Men\'s Unstitched Khaddar Suit', 'khaddar pieces get the keyword phrase in the meta title');
+assert.equal(productMetaDescription({ ...kk626, description: '', code: 'KK-999', alias: 'cotton-khaddi-kk-999' }, 1699, 'Khaddar Virsa'),
+  'Buy Cotton Khaddi KK-999 — men\'s unstitched khaddar suit. Rs 1,699 at Khaddar Virsa. Cash on Delivery across Pakistan.',
+  'a product with no details at all still gets a complete sentence, with no invented fabric or length');
+assert.equal(productMetaDescription({ ...kk626, meta_description: 'Admin wrote this one.' }, 1699, 'Khaddar Virsa'),
+  'Admin wrote this one.', 'an admin-set meta description always wins');
+assert.equal(productMetaTitle({ ...kk626, cat_name: 'Accessories', sub_name: 'Shawls', title: 'Wool Shawl', code: null }),
+  'Wool Shawl', 'a non-khaddar piece never gets the khaddar-suit phrase in its title');
+assert.equal(truncateMeta('word '.repeat(50).trim(), 160).length <= 160, true, 'long meta text is capped');
+assert.ok(!truncateMeta('word '.repeat(50).trim(), 160).endsWith('wor'), 'truncation never cuts a word in half');
 
 console.log('catalog ok');

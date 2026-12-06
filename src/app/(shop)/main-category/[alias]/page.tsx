@@ -12,8 +12,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = (await categoryByAlias((await params).alias));
   if (!c) return {};
   const store = (await getSettings()).store_name;
-  return { title: { absolute: c.meta_title || `${c.name} | ${store}` },
-    description: c.meta_description || `Shop ${c.name} at ${store}. Cash on Delivery across Pakistan.`, alternates: { canonical: `/main-category/${c.alias}` } };
+  return { title: { absolute: c.meta_title || `${c.name} — Men's Unstitched Khaddar Suits | ${store}` },
+    description: c.meta_description || `Shop ${c.name} — men's unstitched khaddar suits in Kamalia khaddar, winter khaddar & cotton khaddi at ${store}. Cash on Delivery across Pakistan.`, alternates: { canonical: `/main-category/${c.alias}` } };
 }
 
 export default async function MainCategoryPage({ params }: Props) {

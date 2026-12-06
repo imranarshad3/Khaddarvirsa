@@ -7,6 +7,7 @@ import Link from 'next/link';
 import PageBanner from '@/components/layout/PageBanner';
 import HelpNav from '@/components/layout/HelpNav';
 import { whatsappLink } from '@/lib/settings';
+import { truncateMeta } from '@/lib/seo';
 import { PhoneIcon, WhatsappIcon } from '@/components/icons';
 
 type Page = { slug: string; title: string; body: string; meta_description: string | null };
@@ -17,7 +18,12 @@ const getPage = async (slug: string) => (await db().prepare('SELECT * FROM pages
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getPage((await params).page);
   if (!p) return {};
-  return { title: p.title, description: p.meta_description ?? undefined, alternates: { canonical: `/${p.slug}` }, robots: p.body ? undefined : { index: false } };
+  // Admin-set meta wins; otherwise the page's own opening text is the
+  // description, instead of leaving About / FAQ / policy pages with no
+  // description at all. Empty pages stay noindex (as before).
+  const description = p.meta_description?.trim()
+    || (p.body.trim() ? truncateMeta(p.body.replace(/^#\s+/gm, '').replace(/^-\s+/gm, ''), 160) : undefined);
+  return { title: p.title, description, alternates: { canonical: `/${p.slug}` }, robots: p.body ? undefined : { index: false } };
 }
 
 /** Content pages (About, FAQ, policies, locations) edited in Admin → Pages. Body is plain text; blank lines make paragraphs. */

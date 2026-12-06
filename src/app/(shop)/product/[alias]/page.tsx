@@ -2,7 +2,7 @@ import { getT } from '@/lib/lang';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { bundleItems, descriptionParts, imageUrl, productByAlias, relatedProducts } from '@/lib/catalog';
+import { bundleItems, descriptionParts, imageUrl, productByAlias, productMetaDescription, productMetaTitle, relatedProducts } from '@/lib/catalog';
 import { getSettings, siteUrl } from '@/lib/settings';
 import { discountPercent, unitPrice } from '@/lib/pricing';
 import { SectionBar, JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
@@ -21,10 +21,13 @@ type Props = { params: Promise<{ alias: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = (await productByAlias((await params).alias));
   if (!p) return {};
-  const title = p.meta_title || `${p.title} ${p.code ?? ''}`.trim();
+  // Admin-set meta wins; otherwise the helpers in lib/catalog.ts build a full
+  // sentence from the product's own Fabric/Length details and real price.
+  // (The old code took the description's first line verbatim, so KK-626 showed
+  // up in search as just "• 100% Cotton Made".)
+  const title = productMetaTitle(p);
   const price = unitPrice(p);
-  const description = p.meta_description || p.description.split('\n')[0].slice(0, 160)
-    || `Buy ${title}, ${p.sub_name} men's unstitched khaddar suit fabric, for Rs ${price.toLocaleString()} at ${(await getSettings()).store_name}. Cash on Delivery and fast delivery across Pakistan.`;
+  const description = productMetaDescription(p, price, (await getSettings()).store_name);
   const img = imageUrl(p.img, 'product');
   return { title, description, alternates: { canonical: `/product/${p.alias}` }, openGraph: { title, description, images: [img], type: 'website' }, twitter: { card: 'summary_large_image', images: [img] } };
 }

@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { db } from './db';
 import { searchWords } from './search';
+import { truncateMeta } from './seo';
 
 export type Category = { id: number; name: string; alias: string; meta_title: string | null; meta_description: string | null; status: number; order_no: number };
 export type SubCategory = {
@@ -135,6 +136,41 @@ export function descriptionParts(description: string) {
     else prose.push(body);
   }
   return { prose, specs, bullets };
+}
+
+/**
+ * Search title for a product page, used only when the admin has not set a
+ * meta_title. The product's own title/code are never changed — this is metadata
+ * only. The "Men's Unstitched Khaddar Suit" phrase is added only for khaddar /
+ * khaddi pieces, so a shawl or wash & wear piece never gets a wrong label.
+ */
+export function productMetaTitle(p: ProductRow): string {
+  if (p.meta_title?.trim()) return p.meta_title.trim();
+  const title = `${p.title} ${p.code ?? ''}`.trim();
+  const isKhaddar = /khaddar|khaddi/i.test(`${p.cat_name} ${p.sub_name}`);
+  return isKhaddar ? `${title} — Men's Unstitched Khaddar Suit` : title;
+}
+
+/**
+ * Search description for a product page, used only when the admin has not set
+ * a meta_description. The old fallback took the first line of the description
+ * verbatim ("• 100% Cotton Made") and never reached the richer sentence after
+ * it, so search results showed a bullet fragment. This builds one full
+ * sentence from the product's own Fabric / Length details, its real price and
+ * Cash on Delivery — no price, stock or title data is changed.
+ */
+export function productMetaDescription(p: ProductRow, price: number, storeName: string): string {
+  if (p.meta_description?.trim()) return truncateMeta(p.meta_description, 160);
+  const { specs } = descriptionParts(p.description);
+  const spec = (key: string) => specs.find(([k]) => k.toLowerCase() === key.toLowerCase())?.[1];
+  const fabric = spec('Fabric');
+  const length = spec('Length') ?? spec('Fabric length') ?? spec('Measurement');
+  const title = `${p.title} ${p.code ?? ''}`.trim();
+  let desc = `Buy ${title} — men's unstitched khaddar suit`;
+  if (fabric) desc += ` in ${fabric}`;
+  if (length) desc += `, ${length}`;
+  desc += `. Rs ${price.toLocaleString()} at ${storeName}. Cash on Delivery across Pakistan.`;
+  return truncateMeta(desc, 160);
 }
 
 /** The pieces an admin picked for a bundle: real ids only, no duplicates, never the bundle itself. */

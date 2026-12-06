@@ -64,7 +64,10 @@ export default async function HomePage() {
       <JsonLd data={{ '@context': 'https://schema.org', '@type': 'WebSite', name: s.store_name, url: siteUrl() }} />
       <JsonLd data={{
         '@context': 'https://schema.org', '@type': 'Organization', name: s.store_name, url: siteUrl(), logo: siteUrl() + '/brand/khaddar-virsa-logo-hq.png',
-        email: s.contact.email[0], telephone: s.contact.phone[0], sameAs: s.social.map((x) => x.link),
+        email: s.contact.email[0], telephone: s.contact.phone[0],
+        // Omit sameAs entirely until the admin adds social links (Admin → Settings → Contact);
+        // an empty array in the live schema was the "social profiles unlinked" gap.
+        ...(s.social.length ? { sameAs: s.social.map((x) => x.link) } : {}),
         address: s.contact.address[0] ? { '@type': 'PostalAddress', streetAddress: s.contact.address[0], addressCountry: 'PK' } : undefined,
       }} />
 
