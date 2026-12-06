@@ -11,8 +11,8 @@ const CRUMBS = [{ name: 'All products', href: '/collection' }];
 export async function generateMetadata(): Promise<Metadata> {
   const s = (await getSettings());
   return {
-    title: 'All products A to Z',
-    description: `Every khaddar suit, shawl and wash & wear piece at ${s.store_name} on one page, A to Z. Cash on Delivery across Pakistan.`,
+    title: "Men's Khaddar Suits — All Products A to Z",
+    description: `Every Kamalia khaddar suit, shawl and wash & wear piece at ${s.store_name} on one page, A to Z. Cash on Delivery across Pakistan.`,
     alternates: { canonical: '/collection' },
   };
 }

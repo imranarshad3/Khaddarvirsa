@@ -8,10 +8,21 @@ export const dynamic = 'force-dynamic';
 // Stored as 'YYYY-MM-DD HH:MM:SS' UTC (SQLite datetime) or ISO; a bad value is left out rather than breaking the sitemap.
 const when = (v: string) => { const d = new Date(v.includes('T') ? v : v.replace(' ', 'T') + 'Z'); return isNaN(+d) ? undefined : d; };
 
+/**
+ * Content pages that never reach a browser because next.config.ts redirects
+ * them permanently. A sitemap must never list a URL that 308s — Google treats
+ * it as a sitemap error and it was the one bad URL in the live sitemap
+ * (/shipping-policy → /return-policy, verified live Dec 6, 2026). Keep this
+ * list in sync with the redirects in next.config.ts; the delivery & returns
+ * content lives on /return-policy, which stays listed.
+ */
+const REDIRECTED_PAGE_SLUGS = new Set(['shipping-policy']);
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
   const { categories, subs, products } = (await sitemapEntries());
-  const pages = (await db().prepare("SELECT slug, updated_at FROM pages WHERE body != ''").all()) as { slug: string; updated_at: string }[];
+  const pages = ((await db().prepare("SELECT slug, updated_at FROM pages WHERE body != ''").all()) as { slug: string; updated_at: string }[])
+    .filter((p) => !REDIRECTED_PAGE_SLUGS.has(p.slug));
   return [
     { url: base, changeFrequency: 'daily', priority: 1 },
     { url: `${base}/today-sale`, changeFrequency: 'daily', priority: 0.8 },

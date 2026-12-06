@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import 'server-only';
 import { db, tx } from './db';
+import { DEFAULT_SEO_DESCRIPTION, DEFAULT_SEO_TITLE } from './seo';
 
 export type Settings = {
   store_name: string;
@@ -48,7 +49,9 @@ const DEFAULTS: Settings = {
   shipping_charges: 0, free_shipping_over: 0, contact: { address: [], email: [], phone: [] }, whatsapp_number: '',
   social: [], bank_details: [], bank_note: '', easypaisa: { title: '', number: '' }, sliders: [],
   home_hero: [], home_perks: [], home_craft_title: '', home_craft_text: '', home_hero_photos: [],
-  seo_title: 'Khaddar Virsa', seo_description: '',
+  // Fallback only: the live values live in the DB (Admin → Settings → Search engines).
+  // Kept in sync with the seed in lib/db.ts and the copy in docs/seo.md.
+  seo_title: DEFAULT_SEO_TITLE, seo_description: DEFAULT_SEO_DESCRIPTION,
   // Email on by default: that is what the shop did before these switches existed. WhatsApp needs an approved template first.
   notify_email_enabled: true, notify_email_to: '', notify_whatsapp_enabled: false, notify_whatsapp_to: '',
 };

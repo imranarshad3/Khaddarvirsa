@@ -1,6 +1,7 @@
 import { createClient, type Client, type InValue, type ResultSet } from '@libsql/client';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DEFAULT_SEO_DESCRIPTION, DEFAULT_SEO_TITLE } from './seo';
 
 const LOCAL_PATH = process.env.DATABASE_PATH || path.join(process.cwd(), 'data', 'store.db');
 // On Vercel the Turso integration sets TURSO_DATABASE_URL and TURSO_AUTH_TOKEN; without them the local SQLite file is used.
@@ -256,8 +257,10 @@ async function seed(c: Client) {
       bank_details: [],
       bank_note: '',
       sliders: [], // the reference banners carry the old brand's logo; add new ones in Admin → Homepage
-      seo_title: "Khaddar Virsa · Premium Men's Khaddar Suits",
-      seo_description: 'Khaddar Virsa: premium Kamalia khaddar suit fabric for men. Cash on Delivery across Pakistan.',
+      // First-run seed only — the live DB keeps its own values, so this does NOT
+      // change the live site. Set the live copy in Admin → Settings → Search engines.
+      seo_title: DEFAULT_SEO_TITLE,
+      seo_description: DEFAULT_SEO_DESCRIPTION,
     };
     for (const [k, v] of Object.entries(settings)) setS.run(k, JSON.stringify(v));
 

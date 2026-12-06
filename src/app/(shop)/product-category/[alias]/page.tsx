@@ -2,6 +2,7 @@ import { T } from '@/components/i18n/LangProvider';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { imageUrl, subCategoryByAlias, subCategoryProducts, type Sort } from '@/lib/catalog';
+import { truncateMeta } from '@/lib/seo';
 import { getSettings, siteUrl } from '@/lib/settings';
 import PageBanner, { JsonLd, SectionBar, breadcrumbJsonLd } from '@/components/layout/PageBanner';
 import { ProductGrid } from '@/components/product/ProductCard';
@@ -12,9 +13,15 @@ type Props = { params: Promise<{ alias: string }>; searchParams: Promise<{ sort?
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const sc = (await subCategoryByAlias((await params).alias));
   if (!sc) return {};
+  const store = (await getSettings()).store_name;
+  // Admin-set meta wins; a real admin description is kept (trimmed); otherwise
+  // a full sentence with the category keywords, instead of a bare category name.
+  const description = sc.meta_description?.trim()
+    || (sc.description?.trim() && sc.description.trim().length >= 40 ? truncateMeta(sc.description, 160) : '')
+    || `Shop ${sc.name} (${sc.cat_name}) — men's unstitched khaddar suits in Kamalia khaddar at ${store}. Cash on Delivery across Pakistan.`;
   return {
-    title: sc.meta_title || sc.name,
-    description: sc.meta_description || sc.description || `Shop ${sc.name} (${sc.cat_name}) at ${(await getSettings()).store_name}. Cash on Delivery across Pakistan.`,
+    title: sc.meta_title || `${sc.name} — Men's Khaddar Suits`,
+    description,
     ...(sc.img ? { openGraph: { images: [imageUrl(sc.img, 'sub_cat')] } } : {}),
     alternates: { canonical: `/product-category/${sc.alias}` },
   };
