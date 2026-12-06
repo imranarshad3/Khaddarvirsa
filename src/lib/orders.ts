@@ -4,6 +4,9 @@ import { db, tx, type Db } from './db';
 import { getSettings } from './settings';
 import { totals, unitPrice, type Discount } from './pricing';
 import { imageUrl, type Product } from './catalog';
+import { after } from 'next/server';
+import { capiConfigured, sendCapiEvent, type CapiContext } from './capi';
+import { contentId } from './pixel';
 
 export const PAYMENT_METHODS = { cod: 'Cash on Delivery', bank: 'Direct Bank Transfer', easypaisa: 'Easypaisa' } as const;
 export type PaymentMethod = keyof typeof PAYMENT_METHODS;
@@ -108,8 +111,13 @@ export async function applyOrderUpdate(id: number, f: { status: string; admin_no
   if (!(ORDER_STATUSES as readonly string[]).includes(f.status)) return 'Unknown status.';
   let err: string | null = null;
   await tx(async (d) => {
-    const old = (await d.prepare('SELECT status FROM orders WHERE id = ?').get(id)) as { status: string } | undefined;
+    const old = (await d.prepare('SELECT status, number FROM orders WHERE id = ?').get(id)) as { status: string; number: string } | undefined;
     if (!old) { err = 'Order not found.'; return; }
+    if (f.status === 'delivered' && old.status !== 'delivered' && capiConfigured()) {
+      // Sent after the response: a slow or failed Meta call must not hold up the admin's save. Outside a
+      // request (tests, scripts) after() has nowhere to run, and tracking is not worth failing the update for.
+      try { after(() => capiDelivered(old.number)); } catch { /* no request context */ }
+    }
     const sign = old.status !== 'cancelled' && f.status === 'cancelled' ? 1 : old.status === 'cancelled' && f.status !== 'cancelled' ? -1 : 0;
     if (sign) {
       const items = (await d.prepare('SELECT product_id, qty FROM order_items WHERE order_id = ?').all(id)) as { product_id: number; qty: number }[];
@@ -120,4 +128,30 @@ export async function applyOrderUpdate(id: number, f: { status: string; admin_no
       .run(f.status, f.admin_note, f.courier, f.tracking, id);
   });
   return err;
+}
+
+const orderContents = (o: Awaited<ReturnType<typeof orderByNumber>>) => ({
+  content_type: 'product',
+  content_ids: o!.items.map((i) => contentId(i.product_id ?? 0)).filter((id) => id !== '0'),
+  num_items: o!.items.reduce((a, i) => a + i.qty, 0),
+  value: o!.total,
+});
+
+/** The same Purchase the browser sent, from the server. The order number is the shared event id, so Meta counts one. */
+export async function capiPurchase(number: string, ctx?: CapiContext) {
+  const o = await orderByNumber(number);
+  if (!o) return { ok: false, error: 'Order not found.' };
+  return sendCapiEvent('Purchase', { eventId: number, ctx, user: o, custom: orderContents(o) });
+}
+
+/**
+ * Cash on delivery means a placed order is not yet money: parcels come back. Meta would learn to find
+ * people who order and never take delivery, so optimise campaigns on this event, not on Purchase.
+ */
+export async function capiDelivered(number: string) {
+  const o = await orderByNumber(number);
+  if (!o) return { ok: false, error: 'Order not found.' };
+  return sendCapiEvent('DeliveredOrder', {
+    eventId: `${number}-delivered`, user: o, custom: orderContents(o), actionSource: 'system_generated',
+  });
 }

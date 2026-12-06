@@ -4,7 +4,8 @@ import { getSettings } from '@/lib/settings';
 import { totals, unitPrice } from '@/lib/pricing';
 import { imageUrl, searchProducts, type Product } from '@/lib/catalog';
 import { clientIp, hit } from '@/lib/rateLimit';
-import { findDiscount, normalizePhone, orderByNumber, OrderError, placeOrder, type Order, type OrderInput } from '@/lib/orders';
+import { capiPurchase, findDiscount, normalizePhone, orderByNumber, OrderError, placeOrder, type Order, type OrderInput } from '@/lib/orders';
+import { capiConfigured, capiContext } from '@/lib/capi';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { notifyNewOrder } from '@/lib/notify';
@@ -42,6 +43,11 @@ export async function submitOrder(input: OrderInput): Promise<{ ok: true; number
       return { ok: false, error: 'Too many orders from your connection. Please wait a few minutes or order on WhatsApp.' };
     const number = await placeOrder(input);
     after(() => notifyNewOrder(number)); // after the response, so a slow or failed alert never delays or loses the order
+    if (capiConfigured()) {
+      // Read here, not in after(): the browser's cookies and IP are gone once the response is sent.
+      const ctx = await capiContext();
+      after(() => capiPurchase(number, ctx)); // same event id as the browser Purchase, so Meta counts one
+    }
     return { ok: true, number };
   } catch (e) {
     if (e instanceof OrderError) return { ok: false, error: e.message };

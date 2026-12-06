@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { db } from './db';
 import { getSettings, saveSettings } from './settings';
-import { OrderError, orderByNumber, placeOrder } from './orders';
+import { applyOrderUpdate, OrderError, orderByNumber, placeOrder } from './orders';
 
 const ALIAS = 'test-order-ref-product';
 const CODE = 'KV-TEST-REF';
@@ -50,6 +50,15 @@ async function runTests() {
   const cod = await order(id, 'cod');
   assert.equal(cod.payment_ref, null, 'COD orders carry no payment reference');
 
+  console.log('Test 6: marking an order delivered still succeeds when the Conversions API is configured...');
+  // The delivered hook runs in after(), which does not exist outside a request. Tracking must never
+  // cost the admin their status update, so this must come back clean rather than throw.
+  process.env.META_CAPI_TOKEN = 'test-token';
+  const err = await applyOrderUpdate(cod.id, { status: 'delivered', admin_note: null, courier: null, tracking: null });
+  assert.equal(err, null, err ?? '');
+  assert.equal((await orderByNumber(cod.number))!.status, 'delivered');
+  delete process.env.META_CAPI_TOKEN;
+
   // Clean up everything this test wrote.
   for (const number of placed) {
     await db().prepare('DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE number = ?)').run(number);
@@ -58,7 +67,7 @@ async function runTests() {
   await db().prepare('DELETE FROM products WHERE alias = ?').run(ALIAS);
   await saveSettings({ easypaisa: before.easypaisa });
 
-  console.log('--- All 5 Order Payment Reference Tests Passed (100% OK) ---');
+  console.log('--- All 6 Order Payment Reference Tests Passed (100% OK) ---');
 }
 
 runTests().catch((e) => { console.error(e); process.exit(1); });

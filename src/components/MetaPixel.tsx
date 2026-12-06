@@ -2,9 +2,8 @@
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { PIXEL_ID } from '@/lib/pixel';
 
-/** Meta Pixel "Khaddar Virsa Web". Public by design — it ships in the page source either way. */
-export const PIXEL_ID = '2206079690114636';
 
 declare global {
   interface Window { fbq?: (...args: unknown[]) => void }
