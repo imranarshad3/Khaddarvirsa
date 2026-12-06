@@ -1,6 +1,7 @@
 'use client';
 import { T, useT } from '@/components/i18n/LangProvider';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CURRENCY, contentId, track } from '@/components/MetaPixel';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart, type CartItem } from '@/components/cart/CartProvider';
@@ -87,6 +88,16 @@ export default function CheckoutForm({ bank, bankNote, easypaisa, buyNow }: { ba
   const quote = useQuote(appliedCode, direct);
   const line = (id: number) => quote?.lines.find((l) => l.id === id);
   const blocked = !quote || quote.lines.some((l) => !l.available);
+  const pixelCart = () => ({ content_type: 'product', content_ids: items.map((i) => contentId(i.id)),
+    num_items: items.reduce((a, i) => a + i.qty, 0), value: quote?.total ?? 0, currency: CURRENCY });
+
+  // Server-priced totals, so the event's value matches what the customer is actually charged.
+  const checkoutSent = useRef(false);
+  useEffect(() => {
+    if (checkoutSent.current || !quote || items.length === 0) return;
+    checkoutSent.current = true;
+    track('InitiateCheckout', pixelCart());
+  });
 
   if (cart.ready && directReady && items.length === 0)
     return (
@@ -109,6 +120,9 @@ export default function CheckoutForm({ bank, bankNote, easypaisa, buyNow }: { ba
       payment_method: payment, payment_ref: String(f.get('payment_ref') || ''), discount_code: appliedCode, items: items.map((i) => ({ id: i.id, qty: i.qty })),
     }).catch(() => ({ ok: false as const, error: t('Network error. Please check your connection and try again.') }));
     if (res.ok) {
+      // Sent here rather than on the confirmation page, so reloading that page cannot count the order twice.
+      // The order number is the event id, so the Conversions API can send the same Purchase without duplicating it.
+      track('Purchase', pixelCart(), res.number);
       if (direct) sessionStorage.removeItem(BUY_NOW_KEY); else cart.clear();
       router.push(`/order/${res.number}`);
     } else {

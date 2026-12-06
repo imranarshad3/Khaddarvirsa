@@ -12,6 +12,7 @@ import { ProductActions } from '@/components/product/CartButtons';
 import { CheckIcon, ChevronDown, EyeIcon, ReturnIcon, TruckIcon } from '@/components/icons';
 import PaymentLogos from '@/components/PaymentLogos';
 import Stars from '@/components/product/Stars';
+import { CURRENCY, PixelEvent, contentId } from '@/components/MetaPixel';
 import { productReviews, reviewerName, reviewStars } from '@/lib/reviews';
 
 type Props = { params: Promise<{ alias: string }> };
@@ -55,6 +56,8 @@ export default async function ProductPage({ params }: Props) {
 
   return (
     <>
+      <PixelEvent event="ViewContent" data={{ content_type: 'product', content_ids: [contentId(p.id)],
+        content_name: `${p.title} ${p.code ?? ''}`.trim(), content_category: p.sub_name, value: price, currency: CURRENCY }} />
       <JsonLd data={{
         '@context': 'https://schema.org', '@type': 'Product', name: `${p.title} ${p.code ?? ''}`.trim(), sku: p.code ?? String(p.id),
         image: [imageUrl(p.img, 'product')], description: p.description || `${p.title} ${p.code ?? ''} — ${p.sub_name} men's unstitched khaddar suit fabric by ${s.store_name}. Cash on Delivery across Pakistan.`, category: p.sub_name, brand: { '@type': 'Brand', name: s.store_name },

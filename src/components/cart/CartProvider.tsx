@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { CURRENCY, contentId, track } from '@/components/MetaPixel';
 
 export type CartItem = { id: number; alias: string; title: string; code: string | null; img: string; price: number; qty: number };
 
@@ -52,7 +53,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (found) return cur.map((i) => (i.id === item.id ? { ...i, ...item, qty: Math.min(i.qty + qty, MAX_QTY) } : i));
       return [...cur, { ...item, qty: Math.min(qty, MAX_QTY) }];
     });
-    if (qty > 0) setToast('Product item added to cart.'); // qty 0 = silent price refresh
+    if (qty > 0) {
+      setToast('Product item added to cart.'); // qty 0 = silent price refresh
+      // Every Add-to-cart button in the shop goes through here, so the pixel event belongs here too.
+      track('AddToCart', { content_type: 'product', content_ids: [contentId(item.id)], content_name: item.title,
+        value: item.price * qty, currency: CURRENCY });
+    }
   }, []);
   const setQty = useCallback((id: number, qty: number) =>
     setItems((cur) => cur.map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(qty, MAX_QTY)) } : i))), []);

@@ -10,8 +10,29 @@ declare global {
   interface Window { fbq?: (...args: unknown[]) => void }
 }
 
-/** Send one Meta Pixel event. Does nothing when the pixel is off (dev, preview, ad blocker). */
-export const track = (event: string, data?: Record<string, unknown>) => window.fbq?.('track', event, data);
+/**
+ * Send one Meta Pixel event. Does nothing when the pixel is off (dev, preview, ad blocker).
+ * `eventId` lets the Conversions API send the same event later without it being counted twice.
+ */
+export const track = (event: string, data?: Record<string, unknown>, eventId?: string) =>
+  window.fbq?.('track', event, data, eventId ? { eventID: eventId } : undefined);
+
+export const CURRENCY = 'PKR';
+
+/** A product's id for Meta. The catalog feed must use the same ids or events match no product. */
+export const contentId = (id: number) => String(id);
+
+/** Fires one event when it mounts, for server components that cannot call track() themselves. */
+export function PixelEvent({ event, data, eventId }: { event: string; data?: Record<string, unknown>; eventId?: string }) {
+  const fired = useRef(false);
+  // No dependency array: the guard fires it exactly once, and re-renders cannot double-count.
+  useEffect(() => {
+    if (fired.current) return;
+    fired.current = true;
+    track(event, data, eventId);
+  });
+  return null;
+}
 
 /**
  * Base pixel plus a PageView on every route change — Next.js navigates on the client, so without
