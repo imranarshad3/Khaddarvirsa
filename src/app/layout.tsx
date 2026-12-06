@@ -4,6 +4,7 @@ import "./globals.css";
 import { getSettings, siteUrl } from "@/lib/settings";
 import { getLang } from "@/lib/lang";
 import { LangProvider } from "@/components/i18n/LangProvider";
+import MetaPixel from "@/components/MetaPixel";
 
 const sans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-dm-sans" });
 const serif = DM_Serif_Display({ subsets: ["latin"], weight: "400", variable: "--font-dm-serif" });
@@ -32,7 +33,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const lang = await getLang();
   return (
     <html lang={lang} dir={lang === "ur" ? "rtl" : "ltr"} className={`${sans.variable} ${serif.variable} ${urdu.variable}`}>
-      <body className="antialiased"><LangProvider lang={lang}>{children}</LangProvider></body>
+      <body className="antialiased">
+        <LangProvider lang={lang}>{children}</LangProvider>
+        {/* Production only: dev and preview visits must never land in the ad account's data. */}
+        {process.env.VERCEL_ENV === "production" && <MetaPixel />}
+      </body>
     </html>
   );
 }
