@@ -32,7 +32,15 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: { card: "summary_large_image", description },
     formatDetection: { telephone: false },
     // Meta Business domain verification — must be server-rendered in <head>, Meta's crawler ignores JS-injected tags.
-    verification: { other: { "facebook-domain-verification": "h8khx711hdw2eccfq46j965gijuftz" } },
+    // Google Search Console + Bing Webmaster Tools verification (Dec 6, 2026) —
+    // same requirement: server-rendered meta tags in <head>.
+    verification: {
+      google: "7qp87WsiH0TB4lASO0lwatUEQ0WZSshHM3V-E9cq6es",
+      other: {
+        "facebook-domain-verification": "h8khx711hdw2eccfq46j965gijuftz",
+        "msvalidate.01": "CA124661E1BCB4A2C199212561A77B24",
+      },
+    },
   };
 }
 
