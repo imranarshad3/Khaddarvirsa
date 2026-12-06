@@ -12,7 +12,8 @@ import { ProductActions } from '@/components/product/CartButtons';
 import { CheckIcon, ChevronDown, EyeIcon, ReturnIcon, TruckIcon } from '@/components/icons';
 import PaymentLogos from '@/components/PaymentLogos';
 import Stars from '@/components/product/Stars';
-import { CURRENCY, PixelEvent, contentId } from '@/components/MetaPixel';
+import { PixelEvent } from '@/components/MetaPixel';
+import { CURRENCY, contentId } from '@/lib/pixel';
 import { productReviews, reviewerName, reviewStars } from '@/lib/reviews';
 
 type Props = { params: Promise<{ alias: string }> };

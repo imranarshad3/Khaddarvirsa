@@ -1,7 +1,8 @@
 'use client';
 import { T, useT } from '@/components/i18n/LangProvider';
 import { useEffect, useRef, useState } from 'react';
-import { CURRENCY, contentId, track } from '@/components/MetaPixel';
+import { track } from '@/components/MetaPixel';
+import { CURRENCY, contentId } from '@/lib/pixel';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart, type CartItem } from '@/components/cart/CartProvider';

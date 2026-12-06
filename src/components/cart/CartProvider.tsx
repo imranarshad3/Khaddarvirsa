@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { CURRENCY, contentId, track } from '@/components/MetaPixel';
+import { track } from '@/components/MetaPixel';
+import { CURRENCY, contentId } from '@/lib/pixel';
 
 export type CartItem = { id: number; alias: string; title: string; code: string | null; img: string; price: number; qty: number };
 

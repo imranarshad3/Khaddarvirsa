@@ -17,11 +17,6 @@ declare global {
 export const track = (event: string, data?: Record<string, unknown>, eventId?: string) =>
   window.fbq?.('track', event, data, eventId ? { eventID: eventId } : undefined);
 
-export const CURRENCY = 'PKR';
-
-/** A product's id for Meta. The catalog feed must use the same ids or events match no product. */
-export const contentId = (id: number) => String(id);
-
 /** Fires one event when it mounts, for server components that cannot call track() themselves. */
 export function PixelEvent({ event, data, eventId }: { event: string; data?: Record<string, unknown>; eventId?: string }) {
   const fired = useRef(false);
