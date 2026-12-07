@@ -10,6 +10,10 @@ import SubForm from '../SubForm';
 
 export const metadata = { title: 'Edit collection' };
 
+// Admin catalogue data is edited live; never serve a cached render of this page.
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default async function EditSub({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   await requirePermission('categories.manage');
   const s = (await db().prepare('SELECT * FROM sub_categories WHERE id = ?').get(Number((await params).id))) as SubCategory | undefined;

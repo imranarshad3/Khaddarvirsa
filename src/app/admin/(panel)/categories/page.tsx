@@ -8,6 +8,10 @@ import { BTN, BTN_DARK, Card, Check, H1, More, Notice, Save, type SP } from '../
 
 export const metadata = { title: 'Categories & collections' };
 
+// Admin catalogue data is edited live; never serve a cached render of this page.
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export default async function Categories({ searchParams }: { searchParams: SP }) {
   await requirePermission('categories.view');
   const cats = (await db().prepare('SELECT * FROM categories ORDER BY order_no, id').all()) as Category[];
