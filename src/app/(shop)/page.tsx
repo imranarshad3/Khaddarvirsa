@@ -68,7 +68,8 @@ export default async function HomePage() {
         // Omit sameAs entirely until the admin adds social links (Admin → Settings → Contact);
         // an empty array in the live schema was the "social profiles unlinked" gap.
         ...(s.social.length ? { sameAs: s.social.map((x) => x.link) } : {}),
-        address: s.contact.address[0] ? { '@type': 'PostalAddress', streetAddress: s.contact.address[0], addressCountry: 'PK' } : undefined,
+        address: s.contact.address[0] ? { '@type': 'PostalAddress', streetAddress: s.contact.address[0],
+          addressLocality: 'Kamalia', addressRegion: 'Punjab', postalCode: '36350', addressCountry: 'PK' } : undefined,
       }} />
 
       <h1 className="sr-only">{s.store_name}: handwoven men&rsquo;s khaddar suits</h1>

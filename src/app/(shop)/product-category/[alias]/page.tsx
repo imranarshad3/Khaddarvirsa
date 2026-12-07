@@ -19,11 +19,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = sc.meta_description?.trim()
     || (sc.description?.trim() && sc.description.trim().length >= 40 ? truncateMeta(sc.description, 160) : '')
     || `Shop ${sc.name} (${sc.cat_name}) — men's unstitched khaddar suits in Kamalia khaddar at ${store}. Cash on Delivery across Pakistan.`;
+  // An empty category page is thin content: keep it crawlable for users who land
+  // there, but noindex it until products are assigned (it also leaves the sitemap).
+  const products = (await subCategoryProducts(sc.id));
   return {
     title: sc.meta_title || `${sc.name} — Men's Khaddar Suits`,
     description,
     ...(sc.img ? { openGraph: { images: [imageUrl(sc.img, 'sub_cat')] } } : {}),
     alternates: { canonical: `/product-category/${sc.alias}` },
+    ...(products.length === 0 ? { robots: { index: false } } : {}),
   };
 }
 

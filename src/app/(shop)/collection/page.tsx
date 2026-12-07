@@ -10,10 +10,13 @@ const CRUMBS = [{ name: 'All products', href: '/collection' }];
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = (await getSettings());
+  const title = "Men's Khaddar Suits — All Products A to Z";
+  const description = `Every Kamalia khaddar suit, shawl and wash & wear piece at ${s.store_name} on one page, A to Z. Cash on Delivery across Pakistan.`;
   return {
-    title: "Men's Khaddar Suits — All Products A to Z",
-    description: `Every Kamalia khaddar suit, shawl and wash & wear piece at ${s.store_name} on one page, A to Z. Cash on Delivery across Pakistan.`,
+    title,
+    description,
     alternates: { canonical: '/collection' },
+    openGraph: { title: `${title} | ${s.store_name}`, description },
   };
 }
 

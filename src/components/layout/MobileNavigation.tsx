@@ -69,7 +69,7 @@ export default function MobileNavigation({ nav, sale, pages, whatsapp }: { nav: 
                       <div className="flex items-center">
                         <Link href={href} className={row(href)}>{dash(href)}{c.name}</Link>
                         {c.subs.length > 0 && (
-                          <button type="button" className={`flex h-9 w-9 items-center justify-center rounded-full transition ${isOpen ? 'bg-ink text-sand' : 'bg-soft text-ink'}`}
+                          <button type="button" className={`flex h-11 w-11 items-center justify-center rounded-full transition ${isOpen ? 'bg-ink text-sand' : 'bg-soft text-ink'}`}
                             aria-label={`${t('Show categories')}: ${c.name}`} aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : c.alias)}>
                             <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
                           </button>

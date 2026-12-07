@@ -2,9 +2,9 @@ import { getT } from '@/lib/lang';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
-import { getSettings } from '@/lib/settings';
+import { getSettings, siteUrl } from '@/lib/settings';
 import Link from 'next/link';
-import PageBanner from '@/components/layout/PageBanner';
+import PageBanner, { JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
 import HelpNav from '@/components/layout/HelpNav';
 import { whatsappLink } from '@/lib/settings';
 import { truncateMeta } from '@/lib/seo';
@@ -23,7 +23,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // description at all. Empty pages stay noindex (as before).
   const description = p.meta_description?.trim()
     || (p.body.trim() ? truncateMeta(p.body.replace(/^#\s+/gm, '').replace(/^-\s+/gm, ''), 160) : undefined);
-  return { title: p.title, description, alternates: { canonical: `/${p.slug}` }, robots: p.body ? undefined : { index: false } };
+  return { title: p.title, description, alternates: { canonical: `/${p.slug}` }, robots: p.body ? undefined : { index: false },
+    ...(description ? { openGraph: { title: `${p.title} | Khaddar Virsa`, description } } : {}) };
 }
 
 /** Content pages (About, FAQ, policies, locations) edited in Admin → Pages. Body is plain text; blank lines make paragraphs. */
@@ -34,6 +35,7 @@ export default async function ContentPage({ params }: Props) {
   const t = await getT();
   return (
     <>
+      <JsonLd data={breadcrumbJsonLd(siteUrl(), [{ name: p.title }])} />
       <PageBanner title={p.title} crumbs={[{ name: p.title }]} />
       <div className="container-kk mt-10 grid gap-8 md:mt-14 lg:grid-cols-[1fr_300px]">
         <article className="rounded-[26px] border border-line bg-white p-6 shadow-[0_24px_60px_-44px_rgba(53,34,24,.5)] sm:p-10">

@@ -2,12 +2,13 @@ import { getT } from '@/lib/lang';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { getSettings, whatsappLink } from '@/lib/settings';
-import PageBanner from '@/components/layout/PageBanner';
+import { getSettings, siteUrl, whatsappLink } from '@/lib/settings';
+import PageBanner, { JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
 import HelpNav from '@/components/layout/HelpNav';
 import { ArrowRight, MailIcon, PhoneIcon, PinIcon, TruckIcon, WhatsappIcon } from '@/components/icons';
 
-export const metadata: Metadata = { title: 'Contact Us', description: 'Contact Khaddar Virsa by phone, WhatsApp or email for help with khaddar suit sizes, fabric, orders, delivery and Cash on Delivery anywhere in Pakistan.', alternates: { canonical: '/contact' } };
+export const metadata: Metadata = { title: 'Contact Us', description: 'Contact Khaddar Virsa by phone, WhatsApp or email for help with khaddar suit sizes, fabric, orders, delivery and Cash on Delivery anywhere in Pakistan.', alternates: { canonical: '/contact' },
+  openGraph: { title: 'Contact Us | Khaddar Virsa', description: 'Contact Khaddar Virsa by phone, WhatsApp or email for help with khaddar suit sizes, fabric, orders, delivery and Cash on Delivery anywhere in Pakistan.' } };
 
 type Way = { icon: ReactNode; label: string; value: string; action: string; href: string; external?: boolean };
 
@@ -21,6 +22,20 @@ export default async function ContactPage() {
   ];
   return (
     <>
+      {/* Local business entity for the Kamalia shop: address, phone and email
+          are the live Admin → Settings values, nothing invented. Opening hours
+          are omitted until the shop confirms them. */}
+      <JsonLd data={{
+        '@context': 'https://schema.org', '@type': 'ClothingStore', name: s.store_name, url: `${siteUrl()}/contact`,
+        ...(s.contact.email[0] ? { email: s.contact.email[0] } : {}),
+        ...(s.contact.phone[0] ? { telephone: s.contact.phone[0] } : {}),
+        ...(s.social.length ? { sameAs: s.social.map((x) => x.link) } : {}),
+        ...(s.contact.address[0] ? {
+          address: { '@type': 'PostalAddress', streetAddress: s.contact.address[0],
+            addressLocality: 'Kamalia', addressRegion: 'Punjab', postalCode: '36350', addressCountry: 'PK' },
+        } : {}),
+      }} />
+      <JsonLd data={breadcrumbJsonLd(siteUrl(), [{ name: 'Contact Us' }])} />
       <PageBanner title="Contact Us" crumbs={[{ name: 'Contact Us' }]} subtitle="Questions about sizes, fabric or your order? Reach us the way that suits you." />
       <div className="container-kk mt-10 grid gap-8 md:mt-14 lg:grid-cols-[1fr_300px]">
         <div>
