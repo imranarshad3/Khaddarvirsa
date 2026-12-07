@@ -96,7 +96,7 @@ export default async function HomePage() {
               {sections.map(({ sub }) => (
                 <Link key={sub.id} href={`/product-category/${sub.alias}`}
                   className="group relative block overflow-hidden rounded-t-[999px] rounded-b-2xl bg-ink shadow-[0_18px_40px_-24px_rgba(53,34,24,.6)] ring-1 ring-line transition-transform duration-500 hover:-translate-y-1.5">
-                  <img src={imageUrl(sub.img, 'sub_cat', '300x300_cover')} alt="" width={210} height={280} loading="lazy"
+                  <img src={imageUrl(sub.img, 'sub_cat', '300x300_cover')} alt={sub.name} width={210} height={280} loading="lazy"
                     className="aspect-[3/4] w-full object-cover transition-transform duration-700 group-hover:scale-110" />
                   <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent opacity-90 transition-opacity group-hover:opacity-100" />
                   <span className="absolute inset-x-0 bottom-0 flex flex-col items-center px-3 pb-5 text-center">
