@@ -27,7 +27,7 @@ export default function HeroBanners({ banners }: { banners: Banner[] }) {
               className={`relative overflow-hidden transition-opacity duration-1000 ${on ? 'z-[1] opacity-100' : 'pointer-events-none opacity-0'}`}>
               {/* Phones: photo on top, cropped around the person, text below on dark. Desktop: full-bleed photo behind the text. */}
               <div className="relative aspect-[4/5] overflow-hidden md:absolute md:inset-0 md:aspect-auto">
-                <img src={b.images[0]} alt="" width={1600} height={900} loading={k === 0 ? 'eager' : 'lazy'} fetchPriority={k === 0 ? 'high' : 'auto'}
+                <img src={b.images[0]} alt={`${b.eyebrow} — ${b.title}`} width={1600} height={900} loading={k === 0 ? 'eager' : 'lazy'} fetchPriority={k === 0 ? 'high' : 'auto'}
                   style={{ '--fx': `${b.focus ?? 50}%` } as React.CSSProperties}
                   className={`absolute inset-0 h-full w-full object-cover object-[var(--fx)_top] md:object-top origin-top transition-transform ease-out ${on ? 'scale-105 duration-[7000ms] md:scale-110' : 'scale-100 duration-0'}`} />
                 <span aria-hidden className="absolute inset-0 hidden bg-gradient-to-r from-ink/95 via-ink/70 to-ink/20 md:block" />
