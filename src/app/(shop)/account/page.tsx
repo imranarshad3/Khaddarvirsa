@@ -60,7 +60,7 @@ export default async function AccountPage() {
   const spent = orders.filter((o) => o.status !== 'cancelled').reduce((a, o) => a + Number(o.total), 0);
   const stats = [
     { label: 'Orders', value: String(orders.length) },
-    { label: 'Total spent', value: rs(spent) },
+    { label: 'Spent', value: rs(spent), wide: true },
     { label: 'Delivered', value: String(orders.filter((o) => o.status === 'delivered').length) },
   ];
 
@@ -78,11 +78,12 @@ export default async function AccountPage() {
               <button className="rounded-full border border-sand/30 px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-sand transition-colors hover:border-sand hover:text-white">{t('Sign out')}</button>
             </form>
           </div>
-          <dl className="mx-auto mt-7 grid max-w-[880px] grid-cols-3 gap-3">
+          {/* Spent takes the full width on phones: a lifetime total like Rs. 125,400 does not fit a third of a 320px screen. */}
+          <dl className="mx-auto mt-7 grid max-w-[880px] grid-cols-2 gap-3 sm:grid-cols-3">
             {stats.map((x) => (
-              <div key={x.label} className="rounded-2xl border border-sand/15 bg-white/5 px-4 py-4 text-center">
-                <dd className="font-display text-[22px] leading-none text-white md:text-[26px]">{x.value}</dd>
-                <dt className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-sand/60">{t(x.label)}</dt>
+              <div key={x.label} className={`rounded-2xl border border-sand/15 bg-white/5 px-3 py-4 text-center sm:px-4 ${x.wide ? 'order-first col-span-2 sm:order-none sm:col-span-1' : ''}`}>
+                <dd className="font-display whitespace-nowrap text-[20px] leading-none text-white md:text-[26px]">{x.value}</dd>
+                <dt className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-sand/60">{t(x.label)}</dt>
               </div>
             ))}
           </dl>
