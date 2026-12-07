@@ -44,25 +44,27 @@ export async function customerPhone() {
 }
 
 export type ReorderItem = { id: number; alias: string; title: string; code: string | null; img: string; price: number; qty: number };
-export type AccountOrder = Pick<Order, 'number' | 'status' | 'total' | 'created_at'> & {
-  items: { title: string; code: string | null; qty: number }[];
+export type AccountOrder = Pick<Order, 'number' | 'status' | 'total' | 'created_at' | 'city' | 'payment_method'
+  | 'subtotal' | 'discount' | 'discount_code' | 'shipping' | 'courier' | 'tracking'> & {
+  items: { title: string; code: string | null; qty: number; img: string | null; unit_price: number }[];
   reorder: ReorderItem[]; // only products still on sale and in stock, at today's price
 };
 
 export async function ordersForPhone(phone: string): Promise<AccountOrder[]> {
-  const orders = (await db().prepare('SELECT id, number, status, total, created_at FROM orders WHERE phone = ? ORDER BY created_at DESC LIMIT 50').all(phone)) as (AccountOrder & { id: number })[];
+  const orders = (await db().prepare(`SELECT id, number, status, total, created_at, city, payment_method, subtotal, discount, discount_code, shipping, courier, tracking
+    FROM orders WHERE phone = ? ORDER BY created_at DESC LIMIT 50`).all(phone)) as (AccountOrder & { id: number })[];
   if (!orders.length) return [];
-  const rows = (await db().prepare(`SELECT oi.order_id, oi.title, oi.code, oi.qty, p.id AS pid, p.alias, p.title AS ptitle, p.code AS pcode, p.img, p.price, p.sale_price, p.in_stock, p.stock, p.hidden
+  const rows = (await db().prepare(`SELECT oi.order_id, oi.title, oi.code, oi.qty, oi.img AS oimg, oi.unit_price, p.id AS pid, p.alias, p.title AS ptitle, p.code AS pcode, p.img, p.price, p.sale_price, p.in_stock, p.stock, p.hidden
     FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id
     WHERE oi.order_id IN (${orders.map(() => '?').join(',')}) ORDER BY oi.id`).all(...orders.map((o) => o.id))) as {
-    order_id: number; title: string; code: string | null; qty: number; pid: number | null; alias: string; ptitle: string; pcode: string | null;
+    order_id: number; title: string; code: string | null; qty: number; oimg: string | null; unit_price: number; pid: number | null; alias: string; ptitle: string; pcode: string | null;
     img: string | null; price: number; sale_price: number | null; in_stock: number; stock: number | null; hidden: number;
   }[];
   return orders.map(({ id, ...o }) => {
     const mine = rows.filter((r) => r.order_id === id);
     return {
       ...o,
-      items: mine.map((r) => ({ title: r.title, code: r.code, qty: Number(r.qty) })),
+      items: mine.map((r) => ({ title: r.title, code: r.code, qty: Number(r.qty), img: r.oimg, unit_price: Number(r.unit_price) })),
       reorder: mine.filter((r) => r.pid && !r.hidden && r.in_stock && (r.stock == null || r.stock > 0)).map((r) => ({
         id: Number(r.pid), alias: r.alias, title: r.ptitle, code: r.pcode, img: imageUrl(r.img, 'product', '100x100_cover'),
         price: unitPrice({ price: Number(r.price), sale_price: r.sale_price == null ? null : Number(r.sale_price) }), qty: Number(r.qty),
