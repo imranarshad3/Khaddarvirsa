@@ -16,14 +16,9 @@ function secret() {
 
 const passwordConfigured = () => Boolean(process.env.ADMIN_PASSWORD && secret());
 
-/** Clerk sign-in (same Clerk + Supabase as Rugistan): a Clerk user whose Supabase profiles.role is 'admin'. */
-export function clerkConfigured() {
-  const e = process.env;
-  return Boolean(secret() && e.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && e.CLERK_SECRET_KEY && e.SUPABASE_URL && e.SUPABASE_SERVICE_ROLE_KEY);
-}
-
+/** Team members sign in with their own email and password, which only needs the session secret. */
 export function adminConfigured() {
-  return passwordConfigured() || clerkConfigured();
+  return Boolean(secret());
 }
 
 export { passwordConfigured };
@@ -54,36 +49,6 @@ export async function startMemberSession(memberId: number) {
     httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: MAX_AGE,
   });
 }
-
-function allowedOrigins() {
-  // VERCEL_URL / VERCEL_BRANCH_URL let admin sign-in work on preview deployments too.
-  const vercel = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean).map((h) => `https://${h}`);
-  const list = [process.env.SITE_URL, ...vercel, ...(process.env.ADMIN_ALLOWED_ORIGINS || '').split(',')]
-    .map((u) => { try { return u ? new URL(u.trim()).origin : ''; } catch { return ''; } }).filter(Boolean);
-  if (process.env.NODE_ENV !== 'production') list.push('http://localhost:3000', 'http://127.0.0.1:3000');
-  return [...new Set(list)];
-}
-
-/** Verifies a Clerk session token, then reads the user's role from Supabase (read-only). Never trusts the browser's claim of being admin. */
-export async function clerkUserIsAdmin(token: string): Promise<'ok' | 'denied' | 'invalid' | 'unavailable'> {
-  if (!clerkConfigured() || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return 'invalid';
-  let userId: string;
-  try {
-    const { verifyToken } = await import('@clerk/backend');
-    const claims = await verifyToken(token, { secretKey: process.env.CLERK_SECRET_KEY!, authorizedParties: allowedOrigins() });
-    if (!claims.sid || !claims.sub.startsWith('user_')) return 'invalid';
-    userId = claims.sub;
-  } catch { return 'invalid'; }
-  const url = `${process.env.SUPABASE_URL!.replace(/\/$/, '')}/rest/v1/profiles?select=role&id=eq.${encodeURIComponent(userId)}`;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-  try {
-    const r = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store', signal: AbortSignal.timeout(10000) });
-    if (!r.ok) return 'unavailable';
-    const rows = (await r.json()) as { role?: string }[];
-    return rows[0]?.role === 'admin' ? 'ok' : 'denied';
-  } catch { return 'unavailable'; }
-}
-
 export async function endSession() {
   (await cookies()).delete(COOKIE);
 }

@@ -70,7 +70,7 @@ async function runTests() {
   assert.equal(storedInv.status, 'pending');
   assert.notEqual(storedInv.token_hash, rawToken, 'Stored token must NOT be raw token');
 
-  // 1b. Store Owner with actorId 0 (Store Password / Clerk login) can invite without foreign key error
+  // 1b. Store Owner with actorId 0 (master password login) can invite without foreign key error
   console.log('Test 1b: Store Owner with actorId: 0 can invite...');
   const ownerInvRes = await createInvitation({
     email: 'staff_from_owner@test.local',

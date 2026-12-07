@@ -6,8 +6,6 @@ import {
   adminConfigured,
   checkPassword,
   clearLoginThrottle,
-  clerkConfigured,
-  clerkUserIsAdmin,
   isAdmin,
   loginThrottled,
   passwordConfigured,
@@ -16,13 +14,13 @@ import {
 } from '@/lib/auth';
 import { teamMemberLogin } from '@/app/admin/actions';
 import AuthShell from './AuthShell';
-import ClerkAdminSignIn from './ClerkAdminSignIn';
 import PasswordField from './PasswordField';
 import { loginButton, loginInput, loginLabel } from './styles';
 
 export const metadata: Metadata = { title: 'Admin login', robots: { index: false } };
 
-async function login(form: FormData) {
+/** Break-glass sign-in with ADMIN_PASSWORD, for when nobody can get in with their own account. */
+async function masterLogin(form: FormData) {
   'use server';
   const ip = await clientIp();
   if (await loginThrottled(ip)) redirect('/admin/login?e=locked');
@@ -35,24 +33,6 @@ async function login(form: FormData) {
   redirect('/admin');
 }
 
-async function clerkLogin(token: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  'use server';
-  const ip = await clientIp();
-  if (await loginThrottled(ip)) return { ok: false, error: 'Too many attempts. Try again in 15 minutes.' };
-  const r = await clerkUserIsAdmin(String(token ?? ''));
-  if (r === 'ok') {
-    await clearLoginThrottle(ip);
-    await startSession();
-    return { ok: true };
-  }
-  if (r === 'unavailable') return { ok: false, error: 'Could not check admin access right now. Please try again.' };
-  await recordLoginFailure(ip);
-  return {
-    ok: false,
-    error: r === 'denied' ? 'This account is not a store administrator.' : 'Your sign-in could not be verified. Please sign in again.',
-  };
-}
-
 const alert = 'rounded-xl border border-sale/20 bg-red-50 p-3 text-[14px] text-sale';
 
 export default async function LoginPage({
@@ -62,7 +42,6 @@ export default async function LoginPage({
 }) {
   if (await isAdmin()) redirect('/admin');
   const { e, out, error, email } = await searchParams;
-  const useClerk = clerkConfigured();
 
   return (
     <AuthShell
@@ -71,20 +50,14 @@ export default async function LoginPage({
       title="Welcome back"
       subtitle="Sign in to manage your store."
     >
-      {error && (
-        <p role="alert" className={`mb-4 ${alert}`}>
-          {error}
-        </p>
-      )}
+      {error && <p role="alert" className={`mb-4 ${alert}`}>{error}</p>}
       {out === '1' && !error && (
         <p className="mb-4 rounded-xl border border-line bg-white p-3 text-center text-[14px] text-ink-2">You are signed out.</p>
       )}
 
       <form action={teamMemberLogin} className="space-y-4 text-left">
         <div>
-          <label htmlFor="team-email" className={loginLabel}>
-            Email address
-          </label>
+          <label htmlFor="team-email" className={loginLabel}>Email address</label>
           <input
             id="team-email"
             name="email"
@@ -106,37 +79,26 @@ export default async function LoginPage({
             </Link>
           }
         />
-        <button type="submit" className={loginButton}>
-          Sign in
-        </button>
+        <button type="submit" className={loginButton}>Sign in</button>
       </form>
 
-      {/* Alternative: Store Master Password / Clerk */}
-      {(passwordConfigured() || useClerk) && (
-        <details open={Boolean(e)} className="mt-6 border-t border-line pt-4">
-          <summary className="cursor-pointer list-none text-center text-[13px] font-medium text-gold-dark hover:text-ink">
-            Other ways to sign in
+      {passwordConfigured() && (
+        <details open={Boolean(e)} className="mt-8 border-t border-line pt-4">
+          <summary className="cursor-pointer list-none text-center text-[12px] text-muted hover:text-ink">
+            Can&apos;t sign in? Use the store master password
           </summary>
-          <div className="mt-4 space-y-4 text-left">
-            {useClerk && (
-              <ClerkAdminSignIn
-                publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY!}
-                signIn={clerkLogin}
-                signedOut={out === '1'}
-              />
+          <form action={masterLogin} className="mt-4 space-y-4 text-left">
+            {e && (
+              <p role="alert" className={alert}>
+                {e === 'locked' ? 'Too many attempts. Try again in 15 minutes.' : 'Wrong master password.'}
+              </p>
             )}
-            {passwordConfigured() && (
-              <form action={login} className="space-y-4">
-                {e && (
-                  <p role="alert" className={alert}>
-                    {e === 'locked' ? 'Too many attempts. Try again in 15 minutes.' : 'Wrong password.'}
-                  </p>
-                )}
-                <PasswordField label="Store master password" autoFocus={Boolean(e)} />
-                <button className={loginButton}>Sign in with master password</button>
-              </form>
-            )}
-          </div>
+            <p className="text-[13px] leading-relaxed text-muted">
+              The master password signs you in as the store owner. Use it only if your own account is locked out.
+            </p>
+            <PasswordField label="Store master password" autoFocus={Boolean(e)} />
+            <button className={loginButton}>Sign in as owner</button>
+          </form>
         </details>
       )}
 
