@@ -56,8 +56,10 @@ export async function categoryByAlias(alias: string) {
 }
 
 export async function subCategoryByAlias(alias: string) {
+  // A sub-category switched off in admin must 404 like a disabled main category,
+  // not keep rendering (and being indexed) with its products hidden from the nav.
   return (await db().prepare(`SELECT s.*, c.name cat_name, c.alias cat_alias FROM sub_categories s JOIN categories c ON c.id = s.category_id
-    WHERE s.alias = ? AND c.status = 1`).get(alias)) as (SubCategory & { cat_name: string; cat_alias: string }) | undefined;
+    WHERE s.alias = ? AND c.status = 1 AND s.status = 1`).get(alias)) as (SubCategory & { cat_name: string; cat_alias: string }) | undefined;
 }
 
 /** Main category page: every sub-category that has visible products, grouped like the reference. */
@@ -222,7 +224,16 @@ export async function sitemapEntries() {
   const d = db();
   return {
     categories: (await d.prepare('SELECT alias FROM categories WHERE status = 1').all()) as { alias: string }[],
-    subs: (await d.prepare('SELECT s.alias FROM sub_categories s JOIN categories c ON c.id = s.category_id AND c.status = 1').all()) as { alias: string }[],
+    // Disabled sub-categories never reach the sitemap, and neither do empty ones:
+    // a 0-product category page is a thin 200 that wastes crawl budget and risks
+    // "Crawled – currently not indexed". n = visible (non-hidden) products.
+    // Products themselves are NOT filtered on sub-category status here: the live
+    // DB's bundle sub-category status is unverified, and dropping live product
+    // URLs from the sitemap while their pages stay up would weaken them.
+    subs: (await d.prepare(`SELECT s.alias, COUNT(p.id) n FROM sub_categories s
+      JOIN categories c ON c.id = s.category_id AND c.status = 1
+      LEFT JOIN products p ON p.sub_category_id = s.id AND p.hidden = 0
+      WHERE s.status = 1 GROUP BY s.id`).all()) as { alias: string; n: number }[],
     products: (await d.prepare(`SELECT p.alias, p.img, p.updated_at FROM products p JOIN sub_categories s ON s.id = p.sub_category_id JOIN categories c ON c.id = s.category_id AND c.status = 1 WHERE p.hidden = 0`).all()) as { alias: string; img: string | null; updated_at: string }[],
   };
 }

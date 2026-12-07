@@ -40,7 +40,7 @@ export default async function Footer() {
           <p className={h}>{t('Shop')}</p>
           <ul className="space-y-2">
             <li><Link className={a} href="/today-sale">{s.sale_title}</Link></li>
-            <li><Link className={a} href="/search?q=khaddar">{t('Shop All')}</Link></li>
+            <li><Link className={a} href="/collection">{t('Shop All')}</Link></li>
             <li><Link className={a} href="/cart-detail">{t('Shopping Bag')}</Link></li>
             <li><Link className={a} href="/wishlist">{t('Wishlist')}</Link></li>
             <li><Link className={a} href="/account">{t('My account')}</Link></li>

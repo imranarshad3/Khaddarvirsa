@@ -5,8 +5,16 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@libsql/client", "libsql"],
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } }, // product image uploads; Vercel caps bodies at 4.5 MB
   // Admin uploads live in the linked Blob store in production, and the hero slider runs them through the
-  // image optimiser, which fetches only hosts named here.
-  images: { remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }] },
+  // image optimiser, which fetches only hosts named here. The catalogue photos live on the reference
+  // image host (see REFERENCE_IMAGE_BASE in lib/catalog.ts); allow-listing it lets future next/image
+  // use serve them resized/WebP instead of full-size originals.
+  images: {
+    formats: ['image/avif', 'image/webp'],
+    remotePatterns: [
+      { protocol: 'https', hostname: '*.public.blob.vercel-storage.com' },
+      { protocol: 'https', hostname: 'kamaliakhaddar.pk' },
+    ],
+  },
   async redirects() {
     return [
       {
@@ -20,6 +28,23 @@ const nextConfig: NextConfig = {
         destination: '/product-category/winter-collection',
         permanent: true,
       },
+      {
+        // Bundle categories live under /main-category/ and /product-category/; the bare slugs
+        // 404'd (verified live Dec 7, 2026) if linked from a promo, ad or bookmark.
+        source: '/pack-of-2-sale',
+        destination: '/main-category/pack-of-2-sale',
+        permanent: true,
+      },
+      {
+        source: '/bundle-deals',
+        destination: '/product-category/bundle-deals',
+        permanent: true,
+      },
+      {
+        source: '/2-suits-bundle',
+        destination: '/product-category/2-suits-bundle',
+        permanent: true,
+      },
     ];
   },
   async headers() {
@@ -28,6 +53,9 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "X-Frame-Options", value: "SAMEORIGIN" },
       { key: "X-DNS-Prefetch-Control", value: "on" },
+      // Preconnect to the catalogue image host: every product photo comes from there, so the
+      // DNS+TLS round trips otherwise sit on the critical path for LCP.
+      { key: "Link", value: "<https://kamaliakhaddar.pk>; rel=preconnect" },
       { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
       { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },

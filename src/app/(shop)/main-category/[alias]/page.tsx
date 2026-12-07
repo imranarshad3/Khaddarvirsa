@@ -12,8 +12,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = (await categoryByAlias((await params).alias));
   if (!c) return {};
   const store = (await getSettings()).store_name;
-  return { title: { absolute: c.meta_title || `${c.name} — Men's Unstitched Khaddar Suits | ${store}` },
-    description: c.meta_description || `Shop ${c.name} — men's unstitched khaddar suits in Kamalia khaddar, winter khaddar & cotton khaddi at ${store}. Cash on Delivery across Pakistan.`, alternates: { canonical: `/main-category/${c.alias}` } };
+  // An empty main category is thin content: noindex until it has products
+  // (it stays out of the sitemap only via its sub-categories; see sitemap.ts).
+  const { premium, sections } = (await categorySections(c.id));
+  const empty = premium.length === 0 && sections.length === 0;
+  const title = c.meta_title || `${c.name} — Men's Unstitched Khaddar Suits | ${store}`;
+  const description = c.meta_description || `Shop ${c.name} — men's unstitched khaddar suits in Kamalia khaddar, winter khaddar & cotton khaddi at ${store}. Cash on Delivery across Pakistan.`;
+  return { title: { absolute: title },
+    description, alternates: { canonical: `/main-category/${c.alias}` },
+    openGraph: { title, description },
+    ...(empty ? { robots: { index: false } } : {}) };
 }
 
 export default async function MainCategoryPage({ params }: Props) {

@@ -2,13 +2,17 @@ import { getT } from '@/lib/lang';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { saleProducts } from '@/lib/catalog';
-import { getSettings } from '@/lib/settings';
+import { getSettings, siteUrl } from '@/lib/settings';
 import { ProductGrid } from '@/components/product/ProductCard';
 import Countdown from '@/components/layout/Countdown';
+import { JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
-  return { title: `${s.sale_title} | Discounted Men's Khaddar Suits`, description: s.sale_headline || `${s.sale_title}: discounted men's khaddar and cotton khaddi suit fabric at ${s.store_name}. Limited stock, Cash on Delivery across Pakistan.`, alternates: { canonical: '/today-sale' } };
+  const title = `${s.sale_title} | Discounted Men's Khaddar Suits`;
+  const description = s.sale_headline || `${s.sale_title}: discounted men's khaddar and cotton khaddi suit fabric at ${s.store_name}. Limited stock, Cash on Delivery across Pakistan.`;
+  return { title, description, alternates: { canonical: '/today-sale' },
+    openGraph: { title: `${title} | ${s.store_name}`, description } };
 }
 
 export default async function TodaySalePage() {
@@ -17,6 +21,7 @@ export default async function TodaySalePage() {
   const t = await getT();
   return (
     <>
+      <JsonLd data={breadcrumbJsonLd(siteUrl(), [{ name: s.sale_title, href: '/today-sale' }])} />
       <section className="relative overflow-hidden bg-ink text-sand">
         {s.sale_banner && <img src={s.sale_banner} alt="" className="absolute inset-0 h-full w-full object-cover opacity-45" />}
         <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/40 to-ink/20" />

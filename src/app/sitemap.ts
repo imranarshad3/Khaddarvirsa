@@ -29,7 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/collection`, changeFrequency: 'daily', priority: 0.9 },
     { url: `${base}/contact` },
     ...categories.map((c) => ({ url: `${base}/main-category/${c.alias}`, changeFrequency: 'weekly' as const, priority: 0.9 })),
-    ...subs.map((s) => ({ url: `${base}/product-category/${s.alias}`, changeFrequency: 'weekly' as const, priority: 0.8 })),
+    ...subs.filter((s) => s.n > 0).map((s) => ({ url: `${base}/product-category/${s.alias}`, changeFrequency: 'weekly' as const, priority: 0.8 })),
     ...products.map((p) => {
       const img = p.img ? imageUrl(p.img, 'product') : null;
       return { url: `${base}/product/${p.alias}`, lastModified: when(p.updated_at), priority: 0.7, ...(img ? { images: [img.startsWith('/') ? base + img : img] } : {}) };

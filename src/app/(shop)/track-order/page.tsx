@@ -4,7 +4,9 @@ import { getSettings, whatsappLink } from '@/lib/settings';
 import { TruckIcon, WhatsappIcon } from '@/components/icons';
 import TrackForm from './TrackForm';
 
-export const metadata: Metadata = { title: 'Track your order', description: 'Check the status of your Khaddar Virsa order.', alternates: { canonical: '/track-order' } };
+export const metadata: Metadata = { title: 'Track your order', description: 'Check the status of your Khaddar Virsa order.', alternates: { canonical: '/track-order' },
+  // Utility page with no search value: keep it out of the index.
+  robots: { index: false } };
 
 export default async function TrackOrderPage({ searchParams }: { searchParams: Promise<{ number?: string }> }) {
   const number = ((await searchParams).number ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 12);

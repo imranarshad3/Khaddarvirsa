@@ -29,7 +29,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const price = unitPrice(p);
   const description = productMetaDescription(p, price, (await getSettings()).store_name);
   const img = imageUrl(p.img, 'product');
-  return { title, description, alternates: { canonical: `/product/${p.alias}` }, openGraph: { title, description, images: [img], type: 'website' }, twitter: { card: 'summary_large_image', images: [img] } };
+  return { title, description, alternates: { canonical: `/product/${p.alias}` },
+    // OG type stays 'website': Next 15's Metadata OpenGraph type has no
+    // 'product' variant, so 'product' fails typecheck.
+    openGraph: { title, description, ...(p.img ? { images: [img] } : {}), type: 'website' },
+    twitter: { card: 'summary_large_image', ...(p.img ? { images: [img] } : {}) } };
 }
 
 function youtubeId(url: string | null) {
@@ -56,6 +60,11 @@ export default async function ProductPage({ params }: Props) {
     { name: p.sub_name, href: `/product-category/${p.sub_alias}` },
     { name: `${p.title} ${p.code ?? ''}`.trim() },
   ];
+  // Product schema needs an absolute image URL; imageUrl() returns a relative
+  // path for /uploads photos and the favicon when the product has no photo —
+  // neither belongs in schema, so a photo-less product omits image entirely.
+  const schemaImage = !p.img ? undefined
+    : imageUrl(p.img, 'product').startsWith('/') ? base + imageUrl(p.img, 'product') : imageUrl(p.img, 'product');
   const { prose, specs, bullets } = descriptionParts(p.description);
 
   return (
@@ -64,10 +73,13 @@ export default async function ProductPage({ params }: Props) {
         content_name: `${p.title} ${p.code ?? ''}`.trim(), content_category: p.sub_name, value: price, currency: CURRENCY }} />
       <JsonLd data={{
         '@context': 'https://schema.org', '@type': 'Product', name: `${p.title} ${p.code ?? ''}`.trim(), sku: p.code ?? String(p.id),
-        image: [imageUrl(p.img, 'product')], description: p.description || `${p.title} ${p.code ?? ''} — ${p.sub_name} men's unstitched khaddar suit fabric by ${s.store_name}. Cash on Delivery across Pakistan.`, category: p.sub_name, brand: { '@type': 'Brand', name: s.store_name },
+        ...(schemaImage ? { image: [schemaImage] } : {}), description: p.description || `${p.title} ${p.code ?? ''} — ${p.sub_name} men's unstitched khaddar suit fabric by ${s.store_name}. Cash on Delivery across Pakistan.`, category: p.sub_name, brand: { '@type': 'Brand', name: s.store_name },
         offers: {
           '@type': 'Offer', url: `${base}/product/${p.alias}`, priceCurrency: 'PKR', price,
           availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition',
+          // Real policy from the site copy: 7-day return and exchange, Pakistan.
+          hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', applicableCountry: 'PK',
+            returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 7 },
         },
         // Only real approved reviews, so Google never sees a rating the page does not show.
         ...(stars && {
@@ -79,7 +91,7 @@ export default async function ProductPage({ params }: Props) {
           })),
         }),
       }} />
-      <JsonLd data={breadcrumbJsonLd(base, crumbs.slice(0, 2))} />
+      <JsonLd data={breadcrumbJsonLd(base, crumbs)} />
       <nav aria-label={t('Breadcrumb')} className="border-b border-line bg-paper">
         <ol className="container-kk flex flex-wrap items-center gap-2 py-4 text-[12px] uppercase tracking-[0.18em] text-muted">
           {[{ name: t('Home'), href: '/' }, ...crumbs].map((c, i, all) => (
