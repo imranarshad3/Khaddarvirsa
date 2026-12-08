@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { getT } from '@/lib/lang';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -61,9 +62,25 @@ export default async function ContentPage({ params }: Props) {
 /** Plain-text page body: blank line = paragraph, "# " = heading, "- " lines = list. */
 function renderBody(body: string) {
   return body.trim().split(/\n\s*\n/).map((block, i) => {
-    const lines = block.split('\n').map((l) => l.trim());
-    if (lines[0].startsWith('# ')) return <h2 key={i}>{lines[0].slice(2)}</h2>;
-    if (lines.every((l) => l.startsWith('- '))) return <ul key={i}>{lines.map((l, j) => <li key={j}>{l.slice(2)}</li>)}</ul>;
-    return <p key={i}>{lines.map((l, j) => <span key={j}>{j > 0 && <br />}{l}</span>)}</p>;
+    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return null;
+    // A heading often shares its block with the text that follows it (Admin
+    // authors write "# Heading" then the paragraph/list on the next line with
+    // no blank line). The old code rendered only the heading and silently
+    // dropped the rest — that is why FAQ answers and several policy/location
+    // sections never appeared on the live site although the text existed in
+    // Admin. Keep the heading AND render what follows it.
+    const heading = lines[0].startsWith('# ') ? lines[0].slice(2) : null;
+    const rest = heading ? lines.slice(1) : lines;
+    const content = rest.length ? (
+      rest.every((l) => l.startsWith('- '))
+        ? <ul>{rest.map((l, j) => <li key={j}>{l.slice(2)}</li>)}</ul>
+        : <p>{rest.map((l, j) => <span key={j}>{j > 0 && <br />}{l}</span>)}</p>
+    ) : null;
+    return heading ? (
+      <Fragment key={i}><h2>{heading}</h2>{content}</Fragment>
+    ) : (
+      <Fragment key={i}>{content}</Fragment>
+    );
   });
 }
