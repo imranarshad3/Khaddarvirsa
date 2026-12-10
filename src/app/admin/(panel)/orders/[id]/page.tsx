@@ -4,9 +4,10 @@ import { db } from '@/lib/db';
 import { rs } from '@/lib/pricing';
 import { imageUrl } from '@/lib/catalog';
 import { ORDER_STATUSES, PAYMENT_METHODS, type Order, type OrderItem } from '@/lib/orders';
-import { updateOrder } from '../../../actions';
+import { updateOrder, deleteOrder } from '../../../actions';
 import { getSettings, siteUrl, whatsappLink } from '@/lib/settings';
-import { requirePermission } from '@/lib/auth';
+import { hasPermission, requirePermission } from '@/lib/auth';
+import ConfirmButton from '../../ConfirmButton';
 import PrintButton from './PrintButton';
 import { Area, Card, Field, H1, Notice, Save, StatusPill, type SP } from '../../ui';
 
@@ -14,6 +15,7 @@ export const metadata = { title: 'Order' };
 
 export default async function OrderDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   await requirePermission('orders.view');
+  const canDelete = await hasPermission('orders.delete');
   const id = Number((await params).id);
   const o = (await db().prepare('SELECT * FROM orders WHERE id = ?').get(id)) as (Order & { updated_at: string }) | undefined;
   if (!o) notFound();
@@ -44,7 +46,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
               <tbody>
                 {items.map((it) => (
                   <tr key={it.id} className="border-b">
-                    <td className="py-2 pr-2"><img src={imageUrl(it.img, 'product', '100x100_cover')} alt="" width={48} height={48} className="h-12 w-12 object-cover" /></td>
+                    <td className="py-2 pr-2"><img src={imageUrl(it.img, 'product', '100x100_cover')} alt="" width={48} height={60} className="rounded-md object-cover" /></td>
                     <td>{it.title}{it.code && <div className="text-[12px] text-muted">Code: {it.code}</div>}</td>
                     <td className="text-right">{rs(it.unit_price)} × {it.qty}</td>
                     <td className="text-right">{rs(it.unit_price * it.qty)}</td>
@@ -53,8 +55,8 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
               </tbody>
             </table>
             <dl className="ml-auto mt-3 grid max-w-[280px] grid-cols-2 gap-1 text-right">
-              <dt>Subtotal</dt><dd>{rs(o.subtotal)}</dd>
               {o.discount > 0 && <><dt>Discount {o.discount_code && `(${o.discount_code})`}</dt><dd>−{rs(o.discount)}</dd></>}
+              <dt>Subtotal</dt><dd>{rs(o.subtotal)}</dd>
               <dt>Shipping</dt><dd>{o.shipping ? rs(o.shipping) : 'Free'}</dd>
               <dt className="font-bold">Total</dt><dd className="font-bold">{rs(o.total)}</dd>
             </dl>
@@ -74,7 +76,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
             </dl>
           </Card>
           <Card title="WhatsApp the customer" className="print:hidden">
-            <p className="mb-3 text-[13px] text-muted">Opens WhatsApp with a ready message to {o.phone}. You can change the text before sending.</p>
+            <p className="mb-3 text-[13px] text-muted">Opens WhatsApp with a ready message to {o.phone}. You can edit it in WhatsApp before sending.</p>
             <div className="flex flex-wrap gap-2">
               {messages.map(([label, text]) => (
                 <a key={label} href={`${whatsappLink(o.phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener"
@@ -102,6 +104,13 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
           </form>
         </Card>
       </div>
+      {canDelete && (
+        <form action={deleteOrder} className="mt-5 rounded-2xl border border-red-200/70 bg-red-50/40 p-5 print:hidden">
+          <input type="hidden" name="id" value={o.id} />
+          <p className="mb-3 text-[13px] text-muted">Deleting removes this order and its items for good.{o.status !== 'cancelled' ? ' Its tracked stock is returned first, like cancelling it.' : ''} To keep the record instead, set the status to “Cancelled”.</p>
+          <ConfirmButton message={`Delete order ${o.number} permanently? This cannot be undone.`} className="rounded-full border border-sale px-5 py-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-sale hover:bg-red-50">Delete order</ConfirmButton>
+        </form>
+      )}
     </>
   );
 }
