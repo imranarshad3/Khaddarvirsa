@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { db } from './db';
 import { getSettings, saveSettings } from './settings';
-import { applyOrderUpdate, OrderError, orderByNumber, placeOrder } from './orders';
+import { applyOrderUpdate, deleteOrderById, OrderError, orderByNumber, placeOrder } from './orders';
 
 const ALIAS = 'test-order-ref-product';
+const STOCK_ALIAS = 'test-order-stock-product';
 const CODE = 'KV-TEST-REF';
 const BUYER = { name: 'Test Buyer', phone: '03001234567', city: 'Lahore', address: '12 Mall Road, Lahore' };
 const placed: string[] = [];
@@ -17,6 +18,24 @@ async function seedProduct() {
   return Number(((await db().prepare('SELECT id FROM products WHERE alias = ?').get(ALIAS)) as { id: number }).id);
 }
 
+/** A product with 5 tracked pieces in stock, for the delete tests. */
+async function seedStockProduct() {
+  const sub = (await db().prepare('SELECT id FROM sub_categories ORDER BY id LIMIT 1').get()) as { id: number } | undefined;
+  assert.ok(sub, 'the test database needs at least one sub-category; run the app once to seed it');
+  await db().prepare('DELETE FROM products WHERE alias = ?').run(STOCK_ALIAS);
+  await db().prepare(`INSERT INTO products (sub_category_id, alias, title, price, code, in_stock, stock)
+    VALUES (?, ?, 'Test Stock Suit', 2500, ?, 1, 5)`).run(sub.id, STOCK_ALIAS, 'KV-TEST-STOCK');
+  return Number(((await db().prepare('SELECT id FROM products WHERE alias = ?').get(STOCK_ALIAS)) as { id: number }).id);
+}
+
+async function stockOf(id: number) {
+  return Number(((await db().prepare('SELECT stock FROM products WHERE id = ?').get(id)) as { stock: number }).stock);
+}
+
+async function itemsOf(orderId: number) {
+  return (await db().prepare('SELECT * FROM order_items WHERE order_id = ?').all(orderId)) as unknown[];
+}
+
 async function order(id: number, payment_method: string, payment_ref?: string) {
   const number = await placeOrder({ ...BUYER, payment_method, payment_ref, items: [{ id, qty: 1 }] });
   placed.push(number);
@@ -24,7 +43,7 @@ async function order(id: number, payment_method: string, payment_ref?: string) {
 }
 
 async function runTests() {
-  console.log('--- Running Order Payment Reference Test Suite ---');
+  console.log('--- Running Order Test Suite ---');
   const before = await getSettings();
   await saveSettings({ easypaisa: { title: 'Test Wallet', number: '03424307737' } });
   const id = await seedProduct();
@@ -59,15 +78,41 @@ async function runTests() {
   assert.equal((await orderByNumber(cod.number))!.status, 'delivered');
   delete process.env.META_CAPI_TOKEN;
 
+  console.log('Test 7: deleting a pending order returns its tracked stock and removes the order and its items...');
+  const stockId = await seedStockProduct();
+  const n7 = await placeOrder({ ...BUYER, payment_method: 'cod', items: [{ id: stockId, qty: 2 }] });
+  placed.push(n7);
+  const o7 = (await orderByNumber(n7))!;
+  assert.equal(await stockOf(stockId), 3, 'placing the order takes 2 from the 5 in stock');
+  assert.equal(await deleteOrderById(o7.id), null);
+  assert.equal(await orderByNumber(n7), null, 'the order is gone');
+  assert.equal((await itemsOf(o7.id)).length, 0, 'its items are gone');
+  assert.equal(await stockOf(stockId), 5, 'the 2 pieces go back into stock');
+
+  console.log('Test 8: deleting a cancelled order does not return the stock twice...');
+  const n8 = await placeOrder({ ...BUYER, payment_method: 'cod', items: [{ id: stockId, qty: 1 }] });
+  placed.push(n8);
+  const o8 = (await orderByNumber(n8))!;
+  assert.equal(await stockOf(stockId), 4, 'placing the order takes 1 from stock');
+  assert.equal(await applyOrderUpdate(o8.id, { status: 'cancelled', admin_note: null, courier: null, tracking: null }), null);
+  assert.equal(await stockOf(stockId), 5, 'cancelling returns the piece');
+  assert.equal(await deleteOrderById(o8.id), null);
+  assert.equal(await orderByNumber(n8), null, 'the order is gone');
+  assert.equal(await stockOf(stockId), 5, 'the stock is not returned a second time');
+
+  console.log('Test 9: deleting an order that does not exist reports it...');
+  assert.equal(await deleteOrderById(987654321), 'Order not found.');
+
   // Clean up everything this test wrote.
   for (const number of placed) {
     await db().prepare('DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE number = ?)').run(number);
     await db().prepare('DELETE FROM orders WHERE number = ?').run(number);
   }
   await db().prepare('DELETE FROM products WHERE alias = ?').run(ALIAS);
+  await db().prepare('DELETE FROM products WHERE alias = ?').run(STOCK_ALIAS);
   await saveSettings({ easypaisa: before.easypaisa });
 
-  console.log('--- All 6 Order Payment Reference Tests Passed (100% OK) ---');
+  console.log('--- All 9 Order Tests Passed (100% OK) ---');
 }
 
 runTests().catch((e) => { console.error(e); process.exit(1); });
