@@ -46,7 +46,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
               <tbody>
                 {items.map((it) => (
                   <tr key={it.id} className="border-b">
-                    <td className="py-2 pr-2"><img src={imageUrl(it.img, 'product', '100x100_cover')} alt="" width={48} height={60} className="rounded-md object-cover" /></td>
+                    <td className="py-2 pr-2"><img src={imageUrl(it.img, 'product', '100x100_cover')} alt="" width={48} height={48} className="h-12 w-12 object-cover" /></td>
                     <td>{it.title}{it.code && <div className="text-[12px] text-muted">Code: {it.code}</div>}</td>
                     <td className="text-right">{rs(it.unit_price)} × {it.qty}</td>
                     <td className="text-right">{rs(it.unit_price * it.qty)}</td>
@@ -55,8 +55,8 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
               </tbody>
             </table>
             <dl className="ml-auto mt-3 grid max-w-[280px] grid-cols-2 gap-1 text-right">
-              {o.discount > 0 && <><dt>Discount {o.discount_code && `(${o.discount_code})`}</dt><dd>−{rs(o.discount)}</dd></>}
               <dt>Subtotal</dt><dd>{rs(o.subtotal)}</dd>
+              {o.discount > 0 && <><dt>Discount {o.discount_code && `(${o.discount_code})`}</dt><dd>−{rs(o.discount)}</dd></>}
               <dt>Shipping</dt><dd>{o.shipping ? rs(o.shipping) : 'Free'}</dd>
               <dt className="font-bold">Total</dt><dd className="font-bold">{rs(o.total)}</dd>
             </dl>
@@ -76,7 +76,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
             </dl>
           </Card>
           <Card title="WhatsApp the customer" className="print:hidden">
-            <p className="mb-3 text-[13px] text-muted">Opens WhatsApp with a ready message to {o.phone}. You can edit it in WhatsApp before sending.</p>
+            <p className="mb-3 text-[13px] text-muted">Opens WhatsApp with a ready message to {o.phone}. You can change the text before sending.</p>
             <div className="flex flex-wrap gap-2">
               {messages.map(([label, text]) => (
                 <a key={label} href={`${whatsappLink(o.phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener"
