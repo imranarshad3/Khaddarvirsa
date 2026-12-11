@@ -6,7 +6,7 @@ import { db, tx } from '@/lib/db';
 import { clearLoginThrottle, endSession, loginThrottled, recordLoginFailure, requirePermission, startMemberSession } from '@/lib/auth';
 import { saveImage } from '@/lib/uploads';
 import { getSettings, homePhotoRows, homeTextRows, saveSettings, type Settings } from '@/lib/settings';
-import { applyOrderUpdate, normalizePhone } from '@/lib/orders';
+import { applyOrderUpdate, deleteOrderById, normalizePhone } from '@/lib/orders';
 import { parseCsv } from '@/lib/csv';
 import { bundleChoice } from '@/lib/catalog';
 import { slugify } from '@/lib/slug';
@@ -296,6 +296,15 @@ export async function updateOrder(form: FormData) {
   const err = await applyOrderUpdate(id, { status: str(form, 'status'), admin_note: optStr(form, 'admin_note'), courier: optStr(form, 'courier'), tracking: optStr(form, 'tracking') });
   if (err) fail(err === 'Order not found.' ? '/admin/orders' : `/admin/orders/${id}`, err);
   redirect(`/admin/orders/${id}?saved=1`);
+}
+
+/** Permanently deletes an order and its items. Owner and admin roles only (orders.delete); managers and staff never see the button and the action refuses them. */
+export async function deleteOrder(form: FormData) {
+  await requirePermission('orders.delete');
+  const id = int(form, 'id') ?? 0;
+  const err = await deleteOrderById(id);
+  if (err) fail('/admin/orders', err);
+  redirect('/admin/orders?saved=1');
 }
 
 /* ---------------- discounts ---------------- */

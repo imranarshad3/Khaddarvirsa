@@ -130,6 +130,23 @@ export async function applyOrderUpdate(id: number, f: { status: string; admin_no
   return err;
 }
 
+/** Permanently deletes an order and its items. A non-cancelled order returns its tracked stock first, exactly like cancelling it; a cancelled order already gave its stock back. Returns an error message or null. */
+export async function deleteOrderById(id: number): Promise<string | null> {
+  let err: string | null = null;
+  await tx(async (d) => {
+    const old = (await d.prepare('SELECT status FROM orders WHERE id = ?').get(id)) as { status: string } | undefined;
+    if (!old) { err = 'Order not found.'; return; }
+    if (old.status !== 'cancelled') {
+      const items = (await d.prepare('SELECT product_id, qty FROM order_items WHERE order_id = ?').all(id)) as { product_id: number | null; qty: number }[];
+      const st = d.prepare(`UPDATE products SET stock = MAX(stock + ?, 0), in_stock = CASE WHEN stock + ? > 0 THEN 1 ELSE 0 END WHERE id = ? AND stock IS NOT NULL`);
+      for (const it of items) await st.run(it.qty, it.qty, it.product_id);
+    }
+    await d.prepare('DELETE FROM order_items WHERE order_id = ?').run(id);
+    await d.prepare('DELETE FROM orders WHERE id = ?').run(id);
+  });
+  return err;
+}
+
 const orderContents = (o: Awaited<ReturnType<typeof orderByNumber>>) => ({
   content_type: 'product',
   content_ids: o!.items.map((i) => contentId(i.product_id ?? 0)).filter((id) => id !== '0'),
