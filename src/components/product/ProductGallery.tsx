@@ -1,8 +1,10 @@
 'use client';
 import { useState } from 'react';
+import Image from 'next/image';
 import { createPortal } from 'react-dom';
 import { useDialog } from '@/components/useDialog';
 import { CloseIcon, ExpandIcon, ZoomIcon } from '@/components/icons';
+import { optimizableImage } from '@/lib/images';
 
 /** Single product image (the catalogue has one image per product) with hover zoom, fullscreen view and optional video. */
 export default function ProductGallery({ image, alt, youtubeId }: { image: string; alt: string; youtubeId: string | null }) {
@@ -23,8 +25,14 @@ export default function ProductGallery({ image, alt, youtubeId }: { image: strin
             setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
           }}
           onMouseLeave={() => setZoom(null)}>
-          <img src={image} alt={alt} width={600} height={600} fetchPriority="high" className="h-full w-full object-cover transition-transform duration-200"
-            style={zoomOn && zoom ? { transform: 'scale(2)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined} />
+          {optimizableImage(image) ? (
+            <Image src={image} alt={alt} width={600} height={600} priority sizes="(max-width: 768px) 100vw, 50vw"
+              className="h-full w-full object-cover transition-transform duration-200"
+              style={zoomOn && zoom ? { transform: 'scale(2)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined} />
+          ) : (
+            <img src={image} alt={alt} width={600} height={600} fetchPriority="high" className="h-full w-full object-cover transition-transform duration-200"
+              style={zoomOn && zoom ? { transform: 'scale(2)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined} />
+          )}
           <button type="button" onClick={() => setZoomOn(!zoomOn)} aria-pressed={zoomOn} aria-label="Toggle zoom"
             className={`absolute bottom-4 left-4 flex h-11 w-11 items-center justify-center rounded-full shadow-card ${zoomOn ? 'bg-gold text-white' : 'bg-white text-ink-2'}`}><ZoomIcon /></button>
           <button type="button" onClick={() => setFull(true)} aria-label="View fullscreen"

@@ -1,6 +1,8 @@
 import { T } from '@/components/i18n/LangProvider';
+import Image from 'next/image';
 import Link from 'next/link';
 import { imageUrl, type ProductRow } from '@/lib/catalog';
+import { optimizableImage } from '@/lib/images';
 import { discountPercent, unitPrice } from '@/lib/pricing';
 import { textOn } from '@/lib/color';
 import { AddToBag, BuyNow, WishlistButton } from './CartButtons';
@@ -42,8 +44,14 @@ export default function ProductCard({ p, sale, priority = false }: { p: ProductR
         </div>
         <div className="absolute right-2 top-2 z-[1] sm:right-3 sm:top-3"><WishlistButton id={p.id} /></div>
         <Link href={`/product/${p.alias}`} className="block aspect-square">
-          <img src={imageUrl(p.img, 'product', '600x600_cover')} alt={`${p.title} ${p.code ?? ''}`.trim()} width={600} height={600}
-            loading={priority ? 'eager' : 'lazy'} decoding="async" className={`h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.06] ${p.in_stock ? '' : 'opacity-50 grayscale'}`} />
+          {optimizableImage(imageUrl(p.img, 'product', '600x600_cover')) ? (
+            <Image src={imageUrl(p.img, 'product', '600x600_cover')} alt={`${p.title} ${p.code ?? ''}`.trim()} width={600} height={600}
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" priority={priority}
+              className={`h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.06] ${p.in_stock ? '' : 'opacity-50 grayscale'}`} />
+          ) : (
+            <img src={imageUrl(p.img, 'product', '600x600_cover')} alt={`${p.title} ${p.code ?? ''}`.trim()} width={600} height={600}
+              loading={priority ? 'eager' : 'lazy'} decoding="async" className={`h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.06] ${p.in_stock ? '' : 'opacity-50 grayscale'}`} />
+          )}
           {!p.in_stock && (
             <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 bg-ink/85 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.24em] text-white"><T>Sold Out</T></span>
           )}
