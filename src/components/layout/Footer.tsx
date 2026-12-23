@@ -45,6 +45,7 @@ export default async function Footer() {
             <li><Link className={a} href="/wishlist">{t('Wishlist')}</Link></li>
             <li><Link className={a} href="/account">{t('My account')}</Link></li>
             <li><Link className={a} href="/about-us">{t('Our Story')}</Link></li>
+            <li><Link className={a} href="/guides">{t('Khaddar Guides')}</Link></li>
           </ul>
         </section>
         <section>

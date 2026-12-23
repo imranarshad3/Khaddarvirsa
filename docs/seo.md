@@ -86,3 +86,45 @@ Also fix the Instagram bio link: the profile currently links to
 - No GA4 ID invented; no secrets or `.env` files committed.
 - Vercel dashboard metadata (which wrongly says framework "vite") cannot be
   fixed from code — the live site is Next.js (`X-Powered-By: Next.js`).
+
+## SEO/AEO/GEO pack — Dec 19, 2026 (branch `seo-aeo-geo-dec19`)
+
+Goal: Google ranking + AI answer engines (ChatGPT, Gemini, Perplexity,
+Claude) suggesting the brand. No fake reviews/claims, no spam links —
+entity clarity, crawl access, structured data and real content.
+
+Code changes:
+- `robots.txt`: AI crawlers allowed explicitly (GPTBot, OAI-SearchBot,
+  ChatGPT-User, Google-Extended, PerplexityBot/User, ClaudeBot/User,
+  anthropic-ai, Applebot-Extended, Meta-ExternalAgent, CCBot) with the
+  same private-path disallows as everyone else.
+- `/llms.txt`: plain-text brand brief for AI assistants — verified facts,
+  contact details from Admin settings, guide links, and a disambiguation
+  note vs similarly named Kamalia shops. No prices quoted (they change).
+- Content hub `/guides` + 4 guides (complete guide to khaddar fabric,
+  styling khaddar in winter, choosing a winter outfit, khaddar vs linen)
+  with Article + FAQPage + Breadcrumb schema, sitemap entries and a
+  footer link. Drafted Dec 7, quality-checked before publishing.
+- Homepage: visible Q&A section mirrored in FAQPage schema; Organization
+  schema gained description, slogan, areaServed, knowsAbout, contactPoint.
+- `/faq` emits FAQPage schema when the Admin body parses as Q&A.
+- ItemList schema on `/collection` and product-category pages.
+- Product Offer gained `shippingDetails` from live Admin settings.
+- Product feed (`/feed/meta.xml`) enriched for Google Merchant Center
+  free listings: mpn, gender, age_group, material, shipping (PK).
+- IndexNow key file in `public/` — after deploy, submit key URLs to
+  `https://api.indexnow.org/indexnow` (Bing/Yandex instant indexing).
+
+Platform checklist (accounts, not code):
+- Google Search Console: sitemap resubmit after deploy (guides added),
+  request indexing for `/guides` + guide pages, monitor Pages report.
+- Bing Webmaster: sitemap + URL submission; IndexNow ping after deploy.
+- Google Business Profile: video verification still required (shop visit).
+- Bing Places: mailed PIN still required to publish.
+- Google Merchant Center: create/claim, add `/feed/meta.xml` as the
+  product feed for free Shopping listings (feeds Gemini shopping answers).
+- Instagram bio: change old `khaddarvirsa.com` link to
+  `https://www.khaddarvirsa.store`; confirm the official Facebook Page
+  URL and add it to Admin → Settings social links (fills `sameAs`).
+- Sale hygiene: rename "11.11 Sale" to "Winter Sale" and keep the 2SUIT
+  code dates current — stale sale naming hurts trust signals.

@@ -5,6 +5,7 @@ import { getSettings, siteUrl } from '@/lib/settings';
 import PageBanner, { JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
 import { ProductGrid } from '@/components/product/ProductCard';
 import FilterBar from '@/components/product/FilterBar';
+import { itemListJsonLd } from '@/lib/seo';
 
 const CRUMBS = [{ name: 'All products', href: '/collection' }];
 
@@ -28,6 +29,8 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
   return (
     <>
       <JsonLd data={breadcrumbJsonLd(siteUrl(), CRUMBS)} />
+      <JsonLd data={itemListJsonLd(siteUrl(), `All men's khaddar suits at ${s.store_name}`,
+        products.map((p) => ({ name: `${p.title} ${p.code ?? ''}`.trim(), path: `/product/${p.alias}` })))} />
       <PageBanner title="All products" crumbs={CRUMBS} subtitle="Every piece we sell on one page, A to Z." />
       <div className="container-kk mt-6">
         <FilterBar count={products.length} sort={sort} inStockOnly={stock === 'in'} defaultSort="a-z" />

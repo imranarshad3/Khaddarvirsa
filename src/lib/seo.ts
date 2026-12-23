@@ -15,6 +15,48 @@ export const DEFAULT_SEO_TITLE = "Khaddar Virsa · Premium Men's Khaddar Suits |
 export const DEFAULT_SEO_DESCRIPTION =
   'Premium Kamalia khaddar suits for men — unstitched winter khaddar & cotton khaddi, 7 metres, 100% cotton. Cash on Delivery across Pakistan.';
 
+export type FaqItem = { q: string; a: string };
+
+/** FAQPage JSON-LD — only ever fed questions and answers visible on the page. */
+export function faqJsonLd(items: FaqItem[]) {
+  return {
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: items.map((x) => ({
+      '@type': 'Question', name: x.q,
+      acceptedAnswer: { '@type': 'Answer', text: x.a },
+    })),
+  };
+}
+
+/** ItemList JSON-LD for listing pages (collection / categories). */
+export function itemListJsonLd(base: string, name: string, items: { name: string; path: string }[]) {
+  return {
+    '@context': 'https://schema.org', '@type': 'ItemList', name,
+    numberOfItems: items.length,
+    itemListElement: items.slice(0, 100).map((p, i) => ({
+      '@type': 'ListItem', position: i + 1, name: p.name, url: base + p.path,
+    })),
+  };
+}
+
+/**
+ * Parse Q&A pairs out of an Admin page body ("# Question?" heading followed
+ * by the answer paragraph). Returns [] unless at least two pairs parse, so
+ * FAQPage schema is never emitted for content that is not really Q&A.
+ */
+export function parseFaqBody(body: string): FaqItem[] {
+  const blocks = body.trim().split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+  const items: FaqItem[] = [];
+  for (let i = 0; i < blocks.length - 1; i++) {
+    const head = blocks[i];
+    if (head.startsWith('# ') && head.endsWith('?')) {
+      const answer = blocks[i + 1].replace(/^#\s+/, '').replace(/\s+/g, ' ').trim();
+      if (answer && !blocks[i + 1].startsWith('# ')) items.push({ q: head.slice(2).trim(), a: answer });
+    }
+  }
+  return items.length >= 2 ? items : [];
+}
+
 /** Shorten meta text to `max` characters without cutting a word in half. */
 export function truncateMeta(text: string, max = 160): string {
   const clean = text.replace(/\s+/g, ' ').trim();

@@ -73,13 +73,29 @@ export default async function ProductPage({ params }: Props) {
         content_name: `${p.title} ${p.code ?? ''}`.trim(), content_category: p.sub_name, value: price, currency: CURRENCY }} />
       <JsonLd data={{
         '@context': 'https://schema.org', '@type': 'Product', name: `${p.title} ${p.code ?? ''}`.trim(), sku: p.code ?? String(p.id),
-        ...(schemaImage ? { image: [schemaImage] } : {}), description: p.description || `${p.title} ${p.code ?? ''} — ${p.sub_name} men's unstitched khaddar suit fabric by ${s.store_name}. Cash on Delivery across Pakistan.`, category: p.sub_name, brand: { '@type': 'Brand', name: s.store_name },
+        // Schema description is always a clean full sentence (Search Console
+        // flagged "Missing field description" Dec 16): the product's own
+        // prose when it has some, otherwise the generated meta sentence.
+        ...(schemaImage ? { image: [schemaImage] } : {}),
+        description: prose.join(' ').trim().length >= 40 ? prose.join(' ').trim() : productMetaDescription(p, price, s.store_name),
+        category: p.sub_name, brand: { '@type': 'Brand', name: s.store_name },
         offers: {
           '@type': 'Offer', url: `${base}/product/${p.alias}`, priceCurrency: 'PKR', price,
           availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', itemCondition: 'https://schema.org/NewCondition',
-          // Real policy from the site copy: 7-day return and exchange, Pakistan.
+          // Real policy from /return-policy: 7-day return/exchange in Pakistan,
+          // customer care provides a courier return address. The shop pays
+          // return shipping (free returns), confirmed by the owner Dec 23,
+          // 2026 — so returnFees is FreeReturn, never a guessed fee.
           hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', applicableCountry: 'PK',
-            returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 7 },
+            returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 7,
+            returnMethod: 'https://schema.org/ReturnByMail',
+            returnFees: 'https://schema.org/FreeReturn' },
+          // Shipping rate from live Admin settings, never hardcoded: free when
+          // the order threshold is met or no delivery charge is configured.
+          shippingDetails: { '@type': 'OfferShippingDetails',
+            shippingRate: { '@type': 'MonetaryAmount', currency: 'PKR',
+              value: (s.free_shipping_over > 0 && price >= s.free_shipping_over) ? 0 : s.shipping_charges },
+            shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'PK' } },
         },
         // Only real approved reviews, so Google never sees a rating the page does not show.
         ...(stars && {
