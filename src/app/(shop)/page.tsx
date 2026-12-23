@@ -9,8 +9,28 @@ import HeroSlider from '@/components/HeroSlider';
 import HeroBanners, { type Banner } from '@/components/HeroBanners';
 import { discountPercent } from '@/lib/pricing';
 import { ArrowRight } from '@/components/icons';
+import { faqJsonLd, type FaqItem } from '@/lib/seo';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
+
+/**
+ * Homepage Q&A — visible on the page and mirrored in FAQPage schema, so
+ * search and AI answer engines quote the same verified facts shoppers read.
+ */
+const HOME_FAQS: FaqItem[] = [
+  { q: 'What does Khaddar Virsa sell?',
+    a: 'Khaddar Virsa sells premium men\'s unstitched khaddar suits from Kamalia, Pakistan: 100% cotton khaddar, 7 metres per suit, in a Winter Collection and a lighter Cotton Khaddi range, plus pack-of-2 bundles.' },
+  { q: 'Is Cash on Delivery available?',
+    a: 'Yes. Khaddar Virsa offers Cash on Delivery (COD) across Pakistan — you pay at your door when the parcel arrives, with nationwide delivery to every city.' },
+  { q: 'How much fabric is in one suit?',
+    a: 'Each unstitched suit is 7 metres of 100% cotton khaddar, the traditional full length for a men\'s shalwar kameez cut by your own tailor to your measurements.' },
+  { q: 'Where is Khaddar Virsa located?',
+    a: 'Khaddar Virsa is in Main Bazar, Textile Market, Kamalia, District Toba Tek Singh, Punjab, Pakistan — Kamalia is a historic centre of handloom khaddar weaving. Orders are also taken online and on WhatsApp.' },
+  { q: 'What is the return and exchange policy?',
+    a: 'Khaddar Virsa offers a 7-day return and exchange. See the Delivery & Returns page for the full policy before ordering.' },
+  { q: 'Which khaddar should I buy for winter?',
+    a: 'For cold weather choose the Winter Collection (KV range) — warm, textured 100% cotton khaddar. For milder days and daily wear, the lighter Cotton Khaddi (KK range) is the comfortable choice. The khaddar guides on this site explain the difference in detail.' },
+];
 
 export default async function HomePage() {
   const s = (await getSettings());
@@ -61,16 +81,27 @@ export default async function HomePage() {
   ];
   return (
     <>
-      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'WebSite', name: s.store_name, url: siteUrl() }} />
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'WebSite', name: s.store_name, url: siteUrl(),
+        inLanguage: ['en-PK', 'ur-PK'],
+        publisher: { '@type': 'Organization', name: s.store_name, url: siteUrl() } }} />
       <JsonLd data={{
         '@context': 'https://schema.org', '@type': 'Organization', name: s.store_name, url: siteUrl(), logo: siteUrl() + '/brand/khaddar-virsa-logo-hq.png',
+        // Entity facts for search + AI answer engines (AEO/GEO): what the
+        // brand is, where it is, and what it knows about — all verified.
+        description: `${s.store_name} is a premium men's khaddar brand from Kamalia, Punjab, Pakistan, selling unstitched 100% cotton khaddar suits (7 metres) online across Pakistan with Cash on Delivery.`,
+        slogan: 'Feel the Fabric of Tradition',
+        areaServed: { '@type': 'Country', name: 'Pakistan' },
+        knowsAbout: ['Khaddar fabric', 'Kamalia khaddar', "Men's unstitched suits", 'Handloom weaving', 'Winter shalwar kameez'],
         email: s.contact.email[0], telephone: s.contact.phone[0],
+        ...(s.contact.phone[0] ? { contactPoint: { '@type': 'ContactPoint', telephone: s.contact.phone[0],
+          contactType: 'customer service', areaServed: 'PK', availableLanguage: ['en', 'ur'] } } : {}),
         // Omit sameAs entirely until the admin adds social links (Admin → Settings → Contact);
         // an empty array in the live schema was the "social profiles unlinked" gap.
         ...(s.social.length ? { sameAs: s.social.map((x) => x.link) } : {}),
         address: s.contact.address[0] ? { '@type': 'PostalAddress', streetAddress: s.contact.address[0],
           addressLocality: 'Kamalia', addressRegion: 'Punjab', postalCode: '36350', addressCountry: 'PK' } : undefined,
       }} />
+      <JsonLd data={faqJsonLd(HOME_FAQS)} />
 
       <h1 className="sr-only">{s.store_name}: handwoven men&rsquo;s khaddar suits</h1>
       {s.sliders.length > 0 ? <HeroSlider slides={s.sliders} /> : <HeroBanners banners={banners} />}
@@ -124,6 +155,21 @@ export default async function HomePage() {
           </section>
         ))}
       </div>
+
+      <section aria-label={t('Frequently asked questions')} className="container-kk pb-16 md:pb-20">
+        <SectionBar title="Khaddar questions, answered" />
+        <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+          {HOME_FAQS.map((f) => (
+            <div key={f.q}>
+              <h3 className="font-display text-[21px] leading-snug text-ink">{f.q}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{f.a}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-10 text-[15px] text-ink-2">
+          {t('New to khaddar?')} <Link href="/guides" className="font-semibold text-gold-dark underline-offset-4 hover:underline">{t('Read our khaddar guides')}</Link> — {t('what the fabric is, how to style it in winter, and khaddar vs linen.')}
+        </p>
+      </section>
 
       <section className="bg-ink text-[#e8dfd2]/80">
         <div className="container-kk grid gap-8 py-16 md:grid-cols-2 md:items-center md:py-20">

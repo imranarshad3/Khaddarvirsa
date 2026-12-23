@@ -8,7 +8,7 @@ import Link from 'next/link';
 import PageBanner, { JsonLd, breadcrumbJsonLd } from '@/components/layout/PageBanner';
 import HelpNav from '@/components/layout/HelpNav';
 import { whatsappLink } from '@/lib/settings';
-import { truncateMeta } from '@/lib/seo';
+import { faqJsonLd, parseFaqBody, truncateMeta } from '@/lib/seo';
 import { PhoneIcon, WhatsappIcon } from '@/components/icons';
 
 type Page = { slug: string; title: string; body: string; meta_description: string | null };
@@ -37,6 +37,7 @@ export default async function ContentPage({ params }: Props) {
   return (
     <>
       <JsonLd data={breadcrumbJsonLd(siteUrl(), [{ name: p.title }])} />
+      {p.slug === 'faq' && parseFaqBody(p.body).length > 0 && <JsonLd data={faqJsonLd(parseFaqBody(p.body))} />}
       <PageBanner title={p.title} crumbs={[{ name: p.title }]} />
       <div className="container-kk mt-10 grid gap-8 md:mt-14 lg:grid-cols-[1fr_300px]">
         <article className="rounded-[26px] border border-line bg-white p-6 shadow-[0_24px_60px_-44px_rgba(53,34,24,.5)] sm:p-10">

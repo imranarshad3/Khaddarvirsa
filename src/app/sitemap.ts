@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { imageUrl, sitemapEntries } from '@/lib/catalog';
 import { siteUrl } from '@/lib/settings';
 import { db } from '@/lib/db';
+import { GUIDES } from '@/lib/guides';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,5 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return { url: `${base}/product/${p.alias}`, lastModified: when(p.updated_at), priority: 0.7, ...(img ? { images: [img.startsWith('/') ? base + img : img] } : {}) };
     }),
     ...pages.map((p) => ({ url: `${base}/${p.slug}`, lastModified: when(p.updated_at) })),
+    { url: `${base}/guides`, changeFrequency: 'monthly' as const, priority: 0.8 },
+    ...GUIDES.map((g) => ({ url: `${base}/guides/${g.slug}`, changeFrequency: 'monthly' as const, priority: 0.8 })),
   ];
 }

@@ -7,9 +7,11 @@ export const dynamic = 'force-dynamic'; // the catalogue, prices and stock are e
 const esc = (v: string) => v.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
- * Meta catalogue feed (RSS 2.0 with Google's g: fields, which Meta reads too). Add it in
- * Commerce Manager as a scheduled feed. g:id must match the pixel's content_ids or events
- * match no product, so both come from contentId().
+ * Product feed (RSS 2.0 with Google's g: fields). The same URL serves Meta
+ * Commerce Manager and Google Merchant Center free listings. g:id must
+ * match the pixel's content_ids or events match no product, so both come
+ * from contentId(). Shipping comes from live Admin settings, never
+ * hardcoded; gender/age/material are catalogue facts (men's cotton suits).
  */
 export async function GET() {
   const base = siteUrl();
@@ -29,7 +31,11 @@ export async function GET() {
 <g:condition>new</g:condition>
 <g:price>${p.price} ${CURRENCY}</g:price>${sale ? `\n<g:sale_price>${sale} ${CURRENCY}</g:sale_price>` : ''}
 <g:brand>${esc(s.store_name)}</g:brand>
-<g:product_type>${esc(`${p.cat_name} > ${p.sub_name}`)}</g:product_type>
+<g:product_type>${esc(`${p.cat_name} > ${p.sub_name}`)}</g:product_type>${p.code ? `\n<g:mpn>${esc(p.code)}</g:mpn>` : ''}
+<g:gender>male</g:gender>
+<g:age_group>adult</g:age_group>
+<g:material>Cotton</g:material>
+<g:shipping><g:country>PK</g:country><g:price>${(s.free_shipping_over > 0 && (sale ?? p.price) >= s.free_shipping_over) ? 0 : s.shipping_charges} ${CURRENCY}</g:price></g:shipping>
 </item>`;
   });
 

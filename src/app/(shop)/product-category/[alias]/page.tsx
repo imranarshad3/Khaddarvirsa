@@ -2,7 +2,7 @@ import { T } from '@/components/i18n/LangProvider';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { imageUrl, subCategoryByAlias, subCategoryProducts, type Sort } from '@/lib/catalog';
-import { truncateMeta } from '@/lib/seo';
+import { itemListJsonLd, truncateMeta } from '@/lib/seo';
 import { getSettings, siteUrl } from '@/lib/settings';
 import PageBanner, { JsonLd, SectionBar, breadcrumbJsonLd } from '@/components/layout/PageBanner';
 import { ProductGrid } from '@/components/product/ProductCard';
@@ -45,6 +45,8 @@ export default async function SubCategoryPage({ params, searchParams }: Props) {
   return (
     <>
       <JsonLd data={breadcrumbJsonLd(siteUrl(), crumbs)} />
+      {products.length > 0 && <JsonLd data={itemListJsonLd(siteUrl(), `${sc.name} — men's khaddar suits`,
+        products.map((p) => ({ name: `${p.title} ${p.code ?? ''}`.trim(), path: `/product/${p.alias}` })))} />}
       <PageBanner title={sc.name} crumbs={crumbs} />
       <div className="container-kk mt-6">
         <FilterBar count={products.length} sort={sort} inStockOnly={stock === 'in'} />
